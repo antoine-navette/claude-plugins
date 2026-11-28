@@ -43,7 +43,10 @@ src/
 ## Key rules
 
 - Entities are nominal (`declare private readonly brand`), immutable classes with a private constructor, created by a
-  validating `create()` and rebuilt by `reconstitute()`. Ids are branded types.
+  validating `create()` and rebuilt by `reconstitute()`. Ids are branded on the entity and reached through it
+  (`User['id']`).
+- Variants of an entity that differ only by their data are one field holding a discriminated union on `type`, always
+  replaced as a whole. Subclasses are for variants that behave differently.
 - Expected failures are returned, never thrown: `[value, null] | [null, 'CODE']`, or `'CODE' | null`. Codes name the
   subject first (`EMAIL_INVALID`). Exceptions are for programmer errors and technical failures.
 - Use cases are commands or queries named after the user's intent, the same name carrying through the route and the

@@ -37,7 +37,7 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
         preHandler: isAuthenticated(opts.authenticateCommand),
         handler: async (request, reply) => {
             const [alert, code] = await opts.cancelAlertCommand.execute(
-                request.params.id as AlertId,
+                request.params.id as Alert['id'],
                 request.session.userId,
             );
             if (code) {
@@ -73,6 +73,9 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
   the frontend generates its types from it.
 - **The request schema only checks the shape** (types, required fields): a failure is a `400`. Business rules belong to
   the entities (see `domain.md`). Ids come in as strings and are cast to their branded type when passed to the use case.
+- **A variant field has one schema**, `z.discriminatedUnion('type', [...])` registered with `.meta({ id })`, shared by
+  the requests and the responses. A field sent to a variant that doesn't have it is an unknown key, dropped like any
+  other.
 
 ## Codes become responses
 

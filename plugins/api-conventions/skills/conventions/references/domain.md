@@ -9,8 +9,6 @@ Business rules live in the entity, written once, so they apply to every entry po
 script) and can't be bypassed by building an object by hand.
 
 ```ts
-export type ShopId = string & { readonly __brand: 'ShopId' };
-
 export class Shop {
     // Never set at runtime: only makes the class nominal, so a plain object can't be passed off as a Shop without going
     // through create() or reconstitute()
@@ -19,13 +17,13 @@ export class Shop {
     private static readonly NAME_MAX_LENGTH = 100;
 
     private constructor(
-        public readonly id: ShopId,
+        public readonly id: string & { readonly __brand: 'ShopId' },
         public readonly name: string,
         public readonly createdAt: Date,
         public readonly updatedAt: Date,
     ) {}
 
-    static create = (id: ShopId, name: string, now: Date) => {
+    static create = (id: Shop['id'], name: string, now: Date) => {
         if (name !== name.trim() || name.length > Shop.NAME_MAX_LENGTH) return [null, 'SHOP_NAME_INVALID'] as const;
 
         return [new Shop(id, name, now, now), null] as const;
@@ -36,7 +34,7 @@ export class Shop {
         return [new Shop(this.id, name, this.createdAt, now), null] as const;
     };
 
-    static reconstitute = (id: ShopId, name: string, createdAt: Date, updatedAt: Date) => {
+    static reconstitute = (id: Shop['id'], name: string, createdAt: Date, updatedAt: Date) => {
         return new Shop(id, name, createdAt, updatedAt);
     };
 }
@@ -59,20 +57,21 @@ export class Shop {
 - **A dependency the rule needs is passed to the factory**, e.g. `User.register(id, email, password, passwordHasher,
   now)`: validation and hashing then always happen in order, and no caller can hash a password it forgot to validate.
 
-## Ids are branded types
+## Ids are branded types, reached through their entity
 
-```ts
-export type UserId = string & { readonly __brand: 'UserId' };
-```
+The brand is written on the entity's `id` field (see `Shop` above), and every other place reaches it through the entity:
+`User['id']`, `Alert['userId']`. No alias such as `UserId` is exported: a domain type has a single name, its entity's,
+and follows it when it changes.
 
-Declared next to their entity. A `UserId` can't be passed where a `ShopId` is expected, nor can a plain string. The
-cast (`as UserId`) only happens where an id enters the system: the id generator's output in the use case, the database
-mappers, and request parameters in the routes.
+A `User['id']` can't be passed where a `Shop['id']` is expected, nor can a plain string. The cast (`as User['id']`) only
+happens where an id enters the system: the id generator's output in the use case, the database mappers, and request
+parameters in the routes.
 
 ## Value objects and child entities
 
 - **A value object** (no identity, e.g. `Position`) follows the same pattern: private constructor, brand,
-  `create()` returning a tuple, `reconstitute()`.
+  `create()` returning a tuple, `reconstitute()`. It lives in `domain/value-objects/`, as it can be shared by several
+  entities.
 - **A child entity** that only exists through its parent (a shop's employees, a user's pending email verification) is
   part of the parent's aggregate:
   - its class lives in the parent's file and is **not exported**, so only the parent can create one;
@@ -83,6 +82,44 @@ mappers, and request parameters in the routes.
 - Separate aggregates (a user, its sessions, its transactions) only reference each other by id. Merge into one
   aggregate when there is a real joint invariant and a bounded number of children, not just because two things are
   related.
+
+## Variants that differ only by their data
+
+An entity often comes in variants, each with fields of its own: a transaction is an income, or an expense with a
+category; a notification goes by email to an address, or by SMS to a phone number; a payment is made by card, with its
+last four digits, or by transfer, with an IBAN. Only the part that varies becomes a discriminated union, in one field:
+
+```ts
+export class Transaction {
+    private constructor(
+        public readonly id: string & { readonly __brand: 'TransactionId' },
+        public readonly name: string,
+        public readonly value: number,
+        // Always set and replaced as a whole, so the type and the category can never disagree
+        public readonly kind:
+            | { readonly type: 'income' }
+            | { readonly type: 'expense'; readonly category: 'need' | 'want' | 'investment' },
+        // ...
+    ) {}
+
+    update = (name: string, value: number, kind: Transaction['kind'], now: Date) => {
+        // ...
+    };
+}
+```
+
+- **One class**: the common fields, their rules and the repository are written once.
+- **The field is named after what varies** (`kind` when nothing more precise fits, `channel` for a notification,
+  `method` for a payment), and its discriminant is always `type`.
+- **It is always set and replaced as a whole**, never field by field. An invalid combination, such as an income with a
+  category, can't be written by any code, so there is nothing to validate: the type is the rule. Switching variant is
+  just passing another value. To forbid it, a single line in the transition is enough:
+  `if (kind.type !== this.kind.type) return [null, 'TRANSACTION_TYPE_IMMUTABLE'] as const;`.
+- **Not flat fields** (`type` and `category: ... | null`): they allow invalid combinations, then checked by hand
+  wherever the entity is created or changed. **Not a union of whole entities**: every common field is repeated in each
+  branch, down to the route schemas.
+- **Subclasses are for variants that behave differently** (methods or rules of their own), not for variants that only
+  have different fields: those would get a base class, `super` calls and a factory each, for no behaviour.
 
 ## Ports and repository interfaces
 
@@ -140,4 +177,6 @@ surrounding spaces is rejected, never normalized. What is stored is then exactly
 value reveals a client bug instead of being silently fixed. Cleaning the input is the client's job.
 
 The entity checks **values** (a malformed email: 422) and **state** (an alert already resolved: 409 or 410). Checking
-the **shape** of a request (missing field, wrong type: 400) is the route schema's job, see `http.md`.
+the **shape** of a request (missing field, wrong type: 400) is the route schema's job, see `presentation.md`. A closed
+list of values (an enum, a union of literals) is shape, not a rule: the schema checks it exactly, so the entity doesn't
+check it again.

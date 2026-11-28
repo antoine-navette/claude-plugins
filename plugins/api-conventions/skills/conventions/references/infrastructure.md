@@ -77,7 +77,11 @@ export const MongoAlertMapper = {
     }),
 
     toDomain: (document: MongoAlertDocument): Alert =>
-        Alert.reconstitute(document._id.toHexString() as AlertId, document.userId.toHexString() as UserId /* ... */),
+        Alert.reconstitute(
+            document._id.toHexString() as Alert['id'],
+            document.userId.toHexString() as User['id'],
+            // ...every field
+        ),
 };
 ```
 
@@ -94,6 +98,11 @@ export const MongoAlertMapper = {
   always written, set to `null`: clearing a value is then a plain overwrite when saving the whole document, instead of
   an `$unset` to handle on each change. Beware of unique indexes, which treat every `null` as the same value: a field
   that can be `null` needs a partial index, or a `sparse` one when it is nested under a parent that is `null`.
+- **A variant field** (see `domain.md`) is stored as the entity holds it. With MongoDB, it is a subdocument, which the
+  save replaces whole: an expense turned into an income loses its category without an `$unset`. A field missing from a
+  variant is not an absent value, it isn't part of that variant: the `null` rule applies within each variant. With SQL,
+  it is a `type` column and a nullable column per variant field, kept consistent by a `CHECK` constraint, and the mapper
+  rebuilds the union.
 
 ## Adapters
 
