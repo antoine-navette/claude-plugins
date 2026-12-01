@@ -93,6 +93,8 @@ export const MongoAlertMapper = {
   its own mapper.
 - **The stored shape is a plain type** (`MongoAlertDocument`), declared in `documents/`: no class, no `Readonly`.
   References are stored in the store's native id type (`ObjectId`), dates as dates.
+- **Sub-objects are copied field by field too**, in both directions, a variant field through a condition on its `type`
+  (see `presentation.md`): the store only holds what the mapper writes.
 - **An absent value is `null`, never a missing field**: the entity declares it `T | null`, not as an optional
   property, and the mapper passes it through as is. With SQL, the column is simply `NULL`. With MongoDB, the key is
   always written, set to `null`: clearing a value is then a plain overwrite when saving the whole document, instead of

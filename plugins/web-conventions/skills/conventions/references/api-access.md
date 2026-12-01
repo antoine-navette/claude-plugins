@@ -74,4 +74,5 @@ export const UserMapper = {
   replaced rather than mutated and spreading or copying a class instance would lose its methods.
 - **They differ from the API's schemas where the API's format isn't the one to work with**, dates first: the API sends
   ISO strings, the entities hold `Date`s.
-- **A mapper converts a schema into an entity**, field by field, once, in the services.
+- **A mapper converts a schema into an entity**, field by field, once, in the services. Sub-objects too, a variant
+  through a condition on its `type`: never passed as is, so the entity holds nothing the mapper didn't write.

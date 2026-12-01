@@ -120,6 +120,21 @@ No entity is sent as is: a presenter converts it explicitly, field by field. Res
 (`z.iso.datetime()`, or `z.iso.date()` for a calendar day), so the presenter converts them itself instead of leaving it
 to JSON serialization, and the response is validated against what is actually sent.
 
+A sub-object is copied field by field too, never passed as is, and a variant field goes through a condition on its
+`type`:
+
+```ts
+preferences: { locale: user.preferences.locale, currency: user.preferences.currency },
+kind:
+    transaction.kind.type === 'income'
+        ? { type: 'income' }
+        : { type: 'expense', category: transaction.kind.category },
+```
+
+TypeScript only flags extra keys on an object written literally: a sub-object passed as is would carry whatever it holds
+at runtime, and the response would rely on the serializer to drop it. Nothing sensitive can go out unless a presenter
+writes it.
+
 ## Authentication
 
 - **An opaque random token in a cookie**, not a JWT: a session can then be revoked at once (logout, ban), which a
