@@ -13,6 +13,8 @@ infrastructure/
 │   ├── repositories/
 │   └── readers/
 ├── adapters/           # the other ports: argon2.password-hasher.ts, crypto.token-generator.ts...
+├── templates/          # the content of what the adapters send: email-verification.template.ts...
+│   └── layouts/        # the frame shared by several templates: email.layout.ts
 └── config/             # environment, logger, connections
 ```
 
@@ -113,6 +115,45 @@ export const MongoAlertMapper = {
 - **Security-sensitive choices live here, with a comment**: random tokens from `node:crypto`, password hashing
   parameters, and comparing against a dummy hash when the user doesn't exist, so that the response time doesn't reveal
   whether an email is registered.
+
+## Emails
+
+```ts
+// domain/ports/email-sender.ts
+export interface EmailSender {
+    sendEmailVerification: (user: User, token: string) => Promise<void>;
+}
+
+// infrastructure/templates/email-verification.template.ts
+export const emailVerificationTemplate: Record<'en' | 'fr', (link: string) => { subject: string; html: string }> = {
+    en: (link) => ({
+        subject: 'Verify your email address',
+        html: emailLayout({
+            language: 'en',
+            title: 'Verify your email address',
+            button: { label: 'Verify my email', link },
+            // ...the other texts
+        }),
+    }),
+    fr: (link) => ({ /* ... */ }),
+};
+```
+
+- **The port has one method per email, named after its intent**, and takes what the email is about (the user, a
+  token), never a subject or HTML. The use case only decides that an email goes out; its content, language and sender
+  are the adapter's concern. The sender address and the web URL the links point to are passed to the adapter's
+  constructor, not to the use cases.
+- **Templates are TypeScript, in `infrastructure/templates/`**: one file per email, holding a `Record` with one version
+  per language, each a function of the email's variables. A missing translation or variable fails the build, there is
+  no template engine, and they are compiled with the rest, so nothing extra has to be copied into the image.
+- **The language comes from the recipient's stored preference**, mapped through a `Record` over every locale, so a new
+  locale without a language fails the build too.
+- **With a single language**, a template is just the function, without the `Record` or the language lookup: the rest
+  stays the same, and adding a language later only wraps it.
+- **A layout holds the frame shared by several emails** (header, title, button, footer), in `templates/layouts/`, and
+  each template only provides its texts. Inline styles only, the one kind of styling every email client keeps. A
+  button comes with the raw link below it, for clients that block it. Another kind of email (informative, without a
+  button) gets its own layout rather than options piling up on one.
 
 ## Configuration
 

@@ -60,9 +60,9 @@ src/
 
 Read the file matching the task:
 
-| File                           | Read it to                                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------- |
-| `references/domain.md`         | write an entity, a value object, an id, a port or a repository interface                    |
-| `references/application.md`    | write a command, a query or a reader                                                        |
-| `references/infrastructure.md` | implement a repository, a reader, a mapper or an adapter; configure env, logs, entry points |
-| `references/presentation.md`   | write a route, a schema, a presenter or a middleware; handle authentication or logs         |
+| File                           | Read it to                                                                                            |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `references/domain.md`         | write an entity, a value object, an id, a port or a repository interface                              |
+| `references/application.md`    | write a command, a query or a reader                                                                  |
+| `references/infrastructure.md` | implement a repository, a reader, a mapper, an adapter or an email; configure env, logs, entry points |
+| `references/presentation.md`   | write a route, a schema, a presenter or a middleware; handle authentication or logs                   |
