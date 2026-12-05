@@ -36,10 +36,11 @@ client checks every response: when its code is `UNAUTHORIZED`, it calls the call
 
 - **A page stores the code, never a message**: `{ status: 'error'; code: ErrorCode }`. A specific case is handled right
   after the service call, where the code is still precisely typed for that route.
-- **`ErrorCode`** (`constants/errors.ts`) is every error code of the API, extracted from the generated schemas, plus the
-  front-only ones: `NETWORK_ERROR`, and `ROUTE_NOT_FOUND` for the router's own 404 page.
-- **The message shown comes from `ERROR_MESSAGES[code]`**, a `Record<ErrorCode, string>` in one place for the whole
-  application: a new API code that has no message fails the build.
+- **`ErrorCode`** (`services/types/ErrorCode.ts`, next to the services that return it) is every error code of the API,
+  extracted from the generated schemas, plus the front-only ones: `NETWORK_ERROR`, and `ROUTE_NOT_FOUND` for the
+  router's own 404 page.
+- **The message shown comes from `t.errors.messages[code]`**, a `Record<ErrorCode, string>` in each language's
+  translations (see `translations.md`): a new API code that has no message fails the build.
 - **An error preventing the whole page from showing renders `<ErrorPage code={code} />`.** It offers a retry button,
   which reloads the application, for transient errors only (`NETWORK_ERROR`, `INTERNAL_SERVER_ERROR`,
   `TOO_MANY_REQUESTS`): the others would just happen again.

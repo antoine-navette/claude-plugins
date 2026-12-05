@@ -10,6 +10,7 @@ don't exist yet.
 src/
 ├── config/       # http.ts: the HTTP client (openapi-fetch)
 ├── services/     # one function per API route: auth.ts, transaction.ts...
+│   └── types/    # what they return besides entities: ErrorCode.ts
 ├── entities/     # the types pages work with: User.ts, Transaction.ts
 ├── mappers/      # API schema -> entity: UserMapper.ts
 ├── contexts/     # AuthContext.ts: the context and its useAuth() hook
@@ -18,8 +19,9 @@ src/
 ├── pages/        # one per route: LoginPage.tsx, TransactionsPage.tsx, ErrorPage.tsx
 ├── modals/       # one per modal, opened from a page: UpsertTransactionModal.tsx
 ├── components/   # pieces several screens reuse: Modal (the frame every modal uses), Navbar
-├── hooks/        # reusable technical logic: useGeolocation, useCountdown
-├── constants/    # errors.ts: messages for every error code
+├── hooks/        # reusable technical logic: useLocale, useCountdown
+├── translations/ # one file per language: en.ts (the reference), fr.ts
+├── constants/    # values several files share, only once they do
 ├── App.tsx       # routes and guards
 └── main.tsx      # router, providers, App
 ```
@@ -129,7 +131,8 @@ upfront.
 - Pages are one per route, and modals are named after what they do (`UpsertTransactionModal`,
   `DeleteTransactionModal`).
 - What isn't a role is named after what it is or does: components (`Navbar`, `DateNavigator`), hooks
-  (`useCountdown`), entities (`User`). Services are named after the resource (`auth.ts`, `transaction.ts`), their
-  functions after the API route (`login`, `getUserTransactions`).
+  (`useCountdown`), entities (`User`). A file holding a single type is named after it (`ErrorCode.ts`). Services are
+  named after the resource (`auth.ts`, `transaction.ts`), their functions after the API route (`login`,
+  `getUserTransactions`).
 - A context file exports both the context and its hook (`AuthContext.ts` exports `AuthContext` and `useAuth()`), which
   throws when used outside its provider.

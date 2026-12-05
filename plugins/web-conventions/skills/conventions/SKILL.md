@@ -1,6 +1,6 @@
 ---
 name: conventions
-description: Conventions for React frontends (Vite) talking to a typed API through generated OpenAPI types (folder structure, pages and their state, services, entities and mappers, session, guards and error handling). Use when writing, reviewing or refactoring the frontend code of a project that follows them, or when aligning a project on them.
+description: Conventions for React frontends (Vite) talking to a typed API through generated OpenAPI types (folder structure, pages and their state, services, entities and mappers, session, guards, error handling, translations and formatting). Use when writing, reviewing or refactoring the frontend code of a project that follows them, or when aligning a project on them.
 ---
 
 # Web conventions
@@ -38,6 +38,8 @@ which applies, point it out and ask before changing anything.
   signs the user out.
 - Errors are stored as codes and shown through one message table. The frontend validates and cleans the input before
   sending, since the API refuses anything else.
+- Texts live in one typed file per language, the reference one giving the type of the others. Data (amounts, dates) is
+  formatted with `Intl` for the current locale, never written by hand. Both come from `useLocale()`.
 
 ## References
 
@@ -48,3 +50,4 @@ Read the file matching the task:
 | `references/structure.md`          | place a file, write a page or a modal, extract a component or a hook, name things    |
 | `references/api-access.md`         | call the API: generated types, HTTP client, services, entities, mappers              |
 | `references/session-and-errors.md` | handle the session, guards, error codes and messages, input validation               |
+| `references/translations.md`       | write or translate a text, format an amount or a date, handle the locale             |

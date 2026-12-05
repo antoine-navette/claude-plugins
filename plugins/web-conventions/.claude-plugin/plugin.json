@@ -1,6 +1,6 @@
 {
     "name": "web-conventions",
-    "description": "Conventions for a React frontend talking to that API: entities, mappers, services and HTTP client",
+    "description": "Conventions for React frontends talking to a typed API: structure, data access, session, errors and translations",
     "author": {
         "name": "antoine-navette"
     }
