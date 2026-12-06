@@ -31,11 +31,12 @@ which applies, point it out and ask before changing anything.
   modals are screens: each has its own file, in `pages/` or `modals/`.
 - Data flows page → service → HTTP client → mapper. Pages never see `fetch`, the client nor the generated types.
 - Services are plain functions, one per API route and named like it, returning `[value, null] | [null, 'CODE']` (or
-  `'CODE' | null`), with `NETWORK_ERROR` when the request doesn't complete.
+  `'CODE' | null`), with `NETWORK_ERROR` when the request doesn't complete. They all go through one `request()`
+  helper.
 - Entities are `Readonly` types, not classes, with `Date`s where the API sends strings. Mappers convert the API's
   schemas into them.
 - The session is loaded before anything renders, so `useAuth().user` is a user or `null`. Any `UNAUTHORIZED` response
-  signs the user out.
+  signs the user out, and is never returned to a page.
 - Errors are stored as codes and shown through one message table. The frontend validates and cleans the input before
   sending, since the API refuses anything else.
 - Texts live in one typed file per language, the reference one giving the type of the others. Data (amounts, dates) is

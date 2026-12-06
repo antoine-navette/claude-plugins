@@ -10,6 +10,7 @@ don't exist yet.
 src/
 ├── config/       # http.ts: the HTTP client (openapi-fetch)
 ├── services/     # one function per API route: auth.ts, transaction.ts...
+│   ├── helpers/  # what every service goes through: request.ts
 │   └── types/    # what they return besides entities: ErrorCode.ts
 ├── entities/     # the types pages work with: User.ts, Transaction.ts
 ├── mappers/      # API schema -> entity: UserMapper.ts

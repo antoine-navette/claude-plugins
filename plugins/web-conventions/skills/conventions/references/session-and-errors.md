@@ -6,8 +6,9 @@ At startup, `AuthProvider` asks the API for the signed-in user (`me()`) and rend
 answer:
 
 - a user: they are signed in;
-- `UNAUTHORIZED`: there is no session, which is not an error;
-- any other code (network, server, rate limit): an error page, with a retry button but no way back. These codes say
+- no session: `me()` never returns, and the user is set to `null` through the lost session's callback (see below),
+  which is not an error;
+- any code (network, server, rate limit): an error page, with a retry button but no way back. These codes say
   nothing about the session, so they must not be mistaken for being signed out.
 
 Only then is the rest of the application rendered. No page ever deals with a user "being loaded": `useAuth().user` is a
@@ -28,9 +29,10 @@ They are display conveniences only: the API protects the data, on every request.
 
 ## Losing the session
 
-A session can disappear while the application is open: signed out in another tab, deleted on the server. The HTTP
-client checks every response: when its code is `UNAUTHORIZED`, it calls the callback `AuthProvider` registered with
-`onUnauthorized()`. The user becomes `null`, and `AuthGuard` redirects to the login page, wherever the user was.
+A session can disappear while the application is open: signed out in another tab, deleted on the server. `request()`,
+which every service goes through, checks every error: when its code is `UNAUTHORIZED`, it calls the callback
+`AuthProvider` registered with `onUnauthorized()`, and never returns (see `api-access.md`). The user becomes `null`,
+and `AuthGuard` redirects to the login page, wherever the user was. Pages never handle `UNAUTHORIZED`.
 
 ## Errors are codes
 
