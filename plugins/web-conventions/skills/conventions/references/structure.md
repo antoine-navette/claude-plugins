@@ -117,6 +117,32 @@ const [modal, setModal] = useState<
   must change together. An abstraction made too early freezes a resemblance that is often only on the surface, then
   grows options to cover the cases that diverge, and ends up harder to read than the copies it replaced.
 
+## Constants
+
+```tsx
+// At the top of the only file that uses it
+const CATEGORY_COLORS: Record<TransactionCategory, string> = {
+    need: 'bg-blue-100 text-blue-700',
+    want: 'bg-red-100 text-red-700',
+};
+
+// In the render
+<span className={`rounded-full px-2 ${CATEGORY_COLORS[transaction.kind.category]}`}>
+```
+
+- **Fixed data indexed by a type of the domain is a typed `Record`** (one entry per category, per locale), so that a
+  new value without its entry fails the build.
+- **A fixed value stays at the top of the only file that uses it**, in `SCREAMING_SNAKE_CASE` (`TIMEOUT`,
+  `CATEGORY_COLORS`), and moves to `constants/` once a second file needs it. Two files styling the same value
+  differently (a pill and a badge of the same color) each keep their own: a shared palette would gather the styles of
+  several screens for a resemblance.
+- **A small value that reads clearly where it is used** (a class name, a sign) stays inline.
+- **Texts go in the translations** (see `translations.md`), unless they are the same in every language: a language's
+  own name is written in that language, so that it can be found whatever the current one.
+- **Class names are written whole**, in a constant as in the JSX: Tailwind only finds the classes written in full in
+  the code, never one built from pieces (`bg-${color}-500`).
+- **What depends on props, state or the translations is computed during render**, never held in a constant.
+
 ## No global state library by default
 
 The only data shared between screens is the signed-in user, held in a context (see `session-and-errors.md`). Each page

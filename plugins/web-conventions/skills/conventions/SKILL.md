@@ -33,6 +33,8 @@ which applies, point it out and ask before changing anything.
 - Services are plain functions, one per API route and named like it, returning `[value, null] | [null, 'CODE']` (or
   `'CODE' | null`), with `NETWORK_ERROR` when the request doesn't complete. They all go through one `request()`
   helper.
+- Fixed data indexed by a domain type is a typed `Record`. A fixed value stays at the top of the only file using it,
+  and moves to `constants/` once a second one does.
 - Entities are `Readonly` types, not classes, with `Date`s where the API sends strings. Mappers convert the API's
   schemas into them.
 - The session is loaded before anything renders, so `useAuth().user` is a user or `null`. Any `UNAUTHORIZED` response
@@ -48,7 +50,7 @@ Read the file matching the task:
 
 | File                               | Read it to                                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------ |
-| `references/structure.md`          | place a file, write a page or a modal, extract a component or a hook, name things    |
+| `references/structure.md`          | place a file or a constant, write a page or a modal, extract a component, name things |
 | `references/api-access.md`         | call the API: generated types, HTTP client, services, entities, mappers              |
 | `references/session-and-errors.md` | handle the session, guards, error codes and messages, input validation               |
 | `references/translations.md`       | write or translate a text, format an amount or a date, handle the locale             |
