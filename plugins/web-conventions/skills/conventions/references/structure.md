@@ -8,23 +8,24 @@ don't exist yet.
 
 ```
 src/
-├── config/       # http.ts: the HTTP client (openapi-fetch)
-├── services/     # one function per API route: auth.ts, transaction.ts...
-│   ├── helpers/  # what every service goes through: request.ts
-│   └── types/    # what they return besides entities: ErrorCode.ts
-├── entities/     # the types pages work with: User.ts, Transaction.ts
-├── mappers/      # API schema -> entity: UserMapper.ts
-├── contexts/     # AuthContext.ts: the context and its useAuth() hook
-├── providers/    # AuthProvider.tsx: loads the session, provides it
-├── guards/       # GuestGuard, AuthGuard, AdminGuard
-├── pages/        # one per route: LoginPage.tsx, TransactionsPage.tsx, ErrorPage.tsx
-├── modals/       # one per modal, opened from a page: UpsertTransactionModal.tsx
-├── components/   # pieces several screens reuse: Modal (the frame every modal uses), Navbar
-├── hooks/        # reusable technical logic: useLocale, useCountdown
-├── translations/ # one file per language: en.ts (the reference), fr.ts
-├── constants/    # values several files share, only once they do
-├── App.tsx       # routes and guards
-└── main.tsx      # router, providers, App
+├── config/        # http.ts: the HTTP client (openapi-fetch)
+├── services/      # one function per API route: auth.ts, transaction.ts...
+│   ├── helpers/   # what every service goes through: request.ts
+│   └── types/     # what they return besides entities: ErrorCode.ts
+├── entities/      # the types pages work with: User.ts, Transaction.ts
+├── value-objects/ # values the frontend creates too, with their logic: CalendarDate.ts
+├── mappers/       # API schema -> entity: UserMapper.ts
+├── contexts/      # AuthContext.ts: the context and its useAuth() hook
+├── providers/     # AuthProvider.tsx: loads the session, provides it
+├── guards/        # GuestGuard, AuthGuard, AdminGuard
+├── pages/         # one per route: LoginPage.tsx, TransactionsPage.tsx, ErrorPage.tsx
+├── modals/        # one per modal, opened from a page: UpsertTransactionModal.tsx
+├── components/    # pieces several screens reuse: Modal (the frame every modal uses), Navbar
+├── hooks/         # reusable technical logic: useLocale, useCountdown
+├── translations/  # one file per language: en.ts (the reference), fr.ts
+├── constants/     # values several files share, only once they do
+├── App.tsx        # routes and guards
+└── main.tsx       # router, providers, App
 ```
 
 Folders are named after the role of what they hold, since in React almost everything is a component: a page, a modal,
@@ -143,6 +144,46 @@ const CATEGORY_COLORS: Record<TransactionCategory, string> = {
   the code, never one built from pieces (`bg-${color}-500`).
 - **What depends on props, state or the translations is computed during render**, never held in a constant.
 
+## Value objects
+
+```ts
+// value-objects/CalendarDate.ts
+export type CalendarDate = Readonly<{ year: number; month: number; day: number }>;
+
+type Month = Pick<CalendarDate, 'year' | 'month'>;
+
+export const CalendarDate = {
+    today: (): CalendarDate => { /* ... */ },
+    parseMonth: (year: string | undefined, month: string | undefined): Month | null => { /* ... */ },
+    isSelectableMonth: (date: Month) => { /* ... */ },
+    nextMonth: (date: Month): Month => { /* ... */ },
+    monthPath: (date: Month) => `/${date.year}/${String(date.month).padStart(2, '0')}`,
+};
+
+// In a page
+const date = CalendarDate.parseMonth(params.year, params.month);
+if (!date) return <ErrorPage code="ROUTE_NOT_FOUND" />;
+const nextMonth = CalendarDate.nextMonth(date);
+```
+
+- **A value object is a value the frontend creates too**, not only receives from the API: a date read from the URL,
+  today, the next month. An entity only ever comes from the API, through its mapper.
+- **Its type and its functions share its name**: a `Readonly` type, and an object of pure functions next to it, as the
+  mappers. The pages call them and never compute on its fields, so changing its representation (to `Temporal`, to a
+  string) only changes its file.
+- **A variant is a `Pick` of the type**, kept local, rather than a second exported type: a month is a `CalendarDate`
+  without its day, and a full date can be passed where a month is expected.
+- **Parsing a raw value returns the value or `null`**, when it can only fail one way. The domain's rules (a range, no
+  date in the future) are separate functions, since a value out of range usually calls for a different reaction (a
+  redirect rather than a "not found" page).
+
+## Where a function goes
+
+Next to what it handles, never next to the functions that look like it: a `utils/date.ts` or a `helpers/format.ts`
+grows into a drawer of everything. A function on a value object's fields goes in the value object, one that depends on
+the locale goes in `useLocale()`, one on the HTTP transport in the services' helpers, and one that only serves a screen
+stays in it. A function that fits nowhere is often the sign of a missing concept, the value object it belongs to.
+
 ## No global state library by default
 
 The only data shared between screens is the signed-in user, held in a context (see `session-and-errors.md`). Each page
@@ -155,8 +196,9 @@ upfront.
 - **A file in a role folder ends with its role**: `LoginPage`, `UpsertTransactionModal`, `AuthGuard`, `AuthProvider`,
   `AuthContext`, `UserMapper`. One rule to remember, and a name that never clashes with what it relates to (`Login`
   next to the `login()` service, `User` the entity, `Auth` alone). It is the file's name too, in `PascalCase`.
-- Pages are one per route, and modals are named after what they do (`UpsertTransactionModal`,
-  `DeleteTransactionModal`).
+- Pages are one per route, named after what they show (`YearPage` for `/:year`, `MonthPage` for `/:year/:month`)
+  rather than their place in the navigation (`HomePage`), and modals are named after what they do
+  (`UpsertTransactionModal`, `DeleteTransactionModal`).
 - What isn't a role is named after what it is or does: components (`Navbar`, `DateNavigator`), hooks
   (`useCountdown`), entities (`User`). A file holding a single type is named after it (`ErrorCode.ts`). Services are
   named after the resource (`auth.ts`, `transaction.ts`), their functions after the API route (`login`,

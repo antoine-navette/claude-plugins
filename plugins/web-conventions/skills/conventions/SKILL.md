@@ -36,7 +36,10 @@ which applies, point it out and ask before changing anything.
 - Fixed data indexed by a domain type is a typed `Record`. A fixed value stays at the top of the only file using it,
   and moves to `constants/` once a second one does.
 - Entities are `Readonly` types, not classes, with `Date`s where the API sends strings. Mappers convert the API's
-  schemas into them.
+  schemas into them. Values the frontend creates too (a date from the URL) are value objects: a type and its pure
+  functions under one name, so that pages never compute on their fields.
+- A function goes next to what it handles (a value object, `useLocale()`, the services' helpers, its screen), never in
+  a `utils/` drawer.
 - The session is loaded before anything renders, so `useAuth().user` is a user or `null`. Any `UNAUTHORIZED` response
   signs the user out, and is never returned to a page.
 - Errors are stored as codes and shown through one message table. The frontend validates and cleans the input before
