@@ -46,15 +46,16 @@ export const fr: Translations = {
 ## Reading them: `useLocale()`
 
 ```ts
-const { t, formatAmount, formatCalendarDate, formatMonth } = useLocale();
+const { t, formatAmount, formatPlainDate, formatMonth } = useLocale();
 ```
 
 - **One hook gives the translations of the current language and the formatters**, built from the current locale with
-  `Intl.NumberFormat` and `Intl.DateTimeFormat`. A calendar date, without time nor time zone, is formatted in UTC so
-  that it never shifts by a day.
+  `Intl.NumberFormat` and `Intl.DateTimeFormat`. A day (`Temporal.PlainDate`) is formatted by its own
+  `toLocaleString(locale)`, so that no time zone can shift it, and a month through its first day: a
+  `PlainYearMonth` refuses to format in the locale's calendar ("Mismatched calendars").
 - **The locale comes from the user's preferences when they are stored on the account**, and from the browser before
   signing in. A table maps each locale to its language (`en-GB` and `en-US` both to `en`).
-- **A formatted value is passed to the text that contains it**: `t.month.toast.date(formatCalendarDate(date))`. The
+- **A formatted value is passed to the text that contains it**: `t.month.toast.date(formatPlainDate(date))`. The
   text never formats anything.
 - **`document.documentElement.lang` follows the locale**, for screen readers, hyphenation and the browser's own
   controls.

@@ -94,7 +94,9 @@ export const MongoAlertMapper = {
   A child entity goes through its parent's exposed reconstitution (`Shop.reconstituteEmployee`), a value object through
   its own mapper.
 - **The stored shape is a plain type** (`MongoAlertDocument`), declared in `documents/`: no class, no `Readonly`.
-  References are stored in the store's native id type (`ObjectId`), dates as dates.
+  References are stored in the store's native id type (`ObjectId`), instants as dates, and days without time as ISO
+  strings (`"2026-12-07"`, `date.toString()` and `Temporal.PlainDate.from()`): they sort like the days, so a month is a
+  range of strings (`$gte: '2026-12-01', $lt: '2027-01-01'`).
 - **Sub-objects are copied field by field too**, in both directions, a variant field through a condition on its `type`
   (see `presentation.md`): the store only holds what the mapper writes.
 - **An absent value is `null`, never a missing field**: the entity declares it `T | null`, not as an optional

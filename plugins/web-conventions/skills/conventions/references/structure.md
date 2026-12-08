@@ -25,6 +25,7 @@ src/
 ├── translations/  # one file per language: en.ts (the reference), fr.ts
 ├── constants/     # values several files share, only once they do
 ├── App.tsx        # routes and guards
+├── routes.ts      # the pages' URLs: read from their params, built for links
 └── main.tsx       # router, providers, App
 ```
 
@@ -176,6 +177,12 @@ const nextMonth = CalendarDate.nextMonth(date);
 - **Parsing a raw value returns the value or `null`**, when it can only fail one way. The domain's rules (a range, no
   date in the future) are separate functions, since a value out of range usually calls for a different reaction (a
   redirect rather than a "not found" page).
+- **A standard type replaces it when one covers the concept**: dates use `Temporal` (`PlainDate`, `PlainYearMonth`),
+  installed by `temporal-polyfill/global` in `main.tsx` until every browser has it. The example above is the value
+  object Ledge had before: kept since it shows every rule, but Temporal now gives its operations
+  (`month.add({ months: 1 })`, `a.equals(b)`), its rules (from 1970, not in the future) sit next to the entity they
+  constrain, as functions under the entity's name (`Transaction.isSelectableMonth`), and the parsing of URLs in
+  `routes.ts`.
 
 ## Where a function goes
 
@@ -183,6 +190,11 @@ Next to what it handles, never next to the functions that look like it: a `utils
 grows into a drawer of everything. A function on a value object's fields goes in the value object, one that depends on
 the locale goes in `useLocale()`, one on the HTTP transport in the services' helpers, and one that only serves a screen
 stays in it. A function that fits nowhere is often the sign of a missing concept, the value object it belongs to.
+
+The pages' URLs, read from their params and built for links (`parseMonth`, `monthPath`), go in `routes.ts` rather than
+`App.tsx`: a `.tsx` file that exports anything but components loses fast refresh, and pages importing from `App.tsx`,
+which imports them, would form a cycle. A URL starts with a fixed segment (`/year/2026`, `/month/2026-12`), so that a
+dynamic one never competes with the other pages (`/profile`), and writes its values as the API does (`2026-12`).
 
 ## No global state library by default
 
@@ -196,7 +208,7 @@ upfront.
 - **A file in a role folder ends with its role**: `LoginPage`, `UpsertTransactionModal`, `AuthGuard`, `AuthProvider`,
   `AuthContext`, `UserMapper`. One rule to remember, and a name that never clashes with what it relates to (`Login`
   next to the `login()` service, `User` the entity, `Auth` alone). It is the file's name too, in `PascalCase`.
-- Pages are one per route, named after what they show (`YearPage` for `/:year`, `MonthPage` for `/:year/:month`)
+- Pages are one per route, named after what they show (`YearPage` for `/year/:year`, `MonthPage` for `/month/:month`)
   rather than their place in the navigation (`HomePage`), and modals are named after what they do
   (`UpsertTransactionModal`, `DeleteTransactionModal`).
 - What isn't a role is named after what it is or does: components (`Navbar`, `DateNavigator`), hooks

@@ -72,6 +72,10 @@ parameters in the routes.
 - **A value object** (no identity, e.g. `Position`) follows the same pattern: private constructor, brand,
   `create()` returning a tuple, `reconstitute()`. It lives in `domain/value-objects/`, as it can be shared by several
   entities.
+- **A standard type replaces a value object when it covers the concept**: a day is a `Temporal.PlainDate`, a month a
+  `Temporal.PlainYearMonth`, globals like `Date`, so the domain still imports nothing. The entity keeps its own rules
+  on them (from 1970, not in the future), and compares them with `Temporal.PlainDate.compare()`, since `<` throws on
+  Temporal objects.
 - **A child entity** that only exists through its parent (a shop's employees, a user's pending email verification) is
   part of the parent's aggregate:
   - its class lives in the parent's file and is **not exported**, so only the parent can create one;
