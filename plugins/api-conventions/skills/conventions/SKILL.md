@@ -29,7 +29,7 @@ which applies, point it out and ask before changing anything.
 ```
 src/
 ├── domain/          # entities, value objects, ports, repository interfaces
-├── application/     # commands, queries, readers' interfaces
+├── application/     # use-cases/ (commands and queries), readers/ (interfaces)
 ├── infrastructure/  # repositories, readers and ports implemented, configuration
 ├── presentation/    # routes, middlewares, schemas, presenters
 └── index.ts         # composition root

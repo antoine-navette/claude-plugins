@@ -14,9 +14,10 @@ same name carries through every layer, so searching for it finds the whole featu
 | `TriggerAlertCommand` | `triggerAlertRoute` (`POST /alerts`)   | `triggerAlert()` |
 | `ResumeAlertQuery`    | `resumeAlertRoute` (`GET /alerts/:id`) | `resumeAlert()`  |
 
-Files are grouped by resource: `application/commands/alert/trigger-alert.command.ts`,
-`application/queries/shop/watch-shop.query.ts`. A new feature is named first: finding the name forces clarifying what
-it does.
+Files are grouped by resource, the suffix telling a command from a query:
+`application/use-cases/alert/trigger-alert.command.ts`, `application/use-cases/shop/watch-shop.query.ts`. Everything a
+resource can do is then in one folder, rather than split between a `commands/` and a `queries/` tree. A new feature is
+named first: finding the name forces clarifying what it does.
 
 ## Commands and queries
 
@@ -26,7 +27,7 @@ A light CQRS, with no separate read model:
   through the repositories, calls their methods and saves them.
 - **A query** only reads. On top of the repositories, it may use readers (below).
 
-A query that starts writing becomes a command: it changes folder and suffix.
+A query that starts writing becomes a command: it changes suffix and class name.
 
 ## Shape of a use case
 
