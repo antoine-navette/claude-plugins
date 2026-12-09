@@ -35,7 +35,8 @@ which applies, point it out and ask before changing anything.
 - Every dependency has a fast-starting healthcheck, and services wait for theirs to be healthy.
 - Production services read their settings from an `env_file`. Development scripts read `.env.example` then `.env`
   themselves, through the mounted code. Neither file ever reaches an image.
-- Production images are multi-stage, run as a non-root user, and start the server so it receives `SIGTERM`.
+- Production images are multi-stage when there is a build step, run as a non-root user, and start the server so it
+  receives `SIGTERM`.
 
 ## References
 

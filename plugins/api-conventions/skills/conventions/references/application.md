@@ -74,6 +74,10 @@ export class CancelAlertCommand {
 - **It never calls another use case.** Chained use cases quickly become hard to follow, and the shared part is usually
   accidental: two use cases that look alike today often diverge tomorrow. Duplicating a few lines of orchestration is
   fine. A real shared business rule belongs in an entity, where both use cases get it.
+- **An entity method guards its own transitions** (`extend()` refuses an expired session), but a use case deciding what
+  it accepts to read may test the fields itself, even when a method tests something close (`ResumeAlertQuery` checks
+  the status and expiry rather than calling `Alert.ensureActive()`): the likeness is accidental, and the two may
+  diverge.
 - **It takes the entity rather than its id when the caller already has it**: the presentation loads the authenticated
   session and user, so `LogoutCommand` takes the session and `RequestEmailVerificationCommand` takes the user, instead
   of loading them a second time.

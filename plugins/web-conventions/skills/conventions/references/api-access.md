@@ -61,6 +61,37 @@ It is typed so that the code stays precise for each route, without `UNAUTHORIZED
 `openapi-fetch`'s union of data or error, so `request()` takes a looser type, with two casts inside, in this one
 place. Its return type is written in full rather than through an alias, so that the editor shows it expanded.
 
+```ts
+let unauthorizedCallback: (() => void) | null = null;
+
+// Registered by the session provider, which signs the user out
+export const onUnauthorized = (callback: () => void) => {
+    unauthorizedCallback = callback;
+
+    return () => {
+        unauthorizedCallback = null;
+    };
+};
+
+export const request = async <T, E extends { code: string }>(
+    // Looser than openapi-fetch's union of data or error, from which TypeScript would infer T and E with undefined
+    call: Promise<{ data?: T; error?: E }>,
+): Promise<readonly [T, null] | readonly [null, Exclude<E['code'], 'UNAUTHORIZED'> | 'NETWORK_ERROR']> => {
+    const result = await call.catch(() => null);
+    if (!result) return [null, 'NETWORK_ERROR'];
+
+    // openapi-fetch sets exactly one of them, which the loose type above no longer says
+    if (!result.error) return [result.data as T, null];
+
+    // Comparing a generic code doesn't narrow its type, hence the cast
+    const code = result.error.code;
+    if (code !== 'UNAUTHORIZED') return [null, code as Exclude<E['code'], 'UNAUTHORIZED'>];
+
+    unauthorizedCallback?.();
+    return new Promise<never>(() => {});
+};
+```
+
 Since that promise never settles, a route that can answer `UNAUTHORIZED` is only called from a screen the guards would
 leave: on a public route, the API never sends it.
 

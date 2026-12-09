@@ -46,7 +46,8 @@ which applies, point it out and ask before changing anything.
 - Errors are stored as codes and shown through one message table. The frontend validates and cleans the input before
   sending, since the API refuses anything else.
 - Texts live in one typed file per language, the reference one giving the type of the others. Data (amounts, dates) is
-  formatted with `Intl` for the current locale, never written by hand. Both come from `useLocale()`.
+  formatted with `Intl` for the current locale, never written by hand. Both come from `useLocale()`. With a single
+  language, texts are written in place and data formatted for a fixed locale.
 
 ## References
 

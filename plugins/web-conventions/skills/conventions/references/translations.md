@@ -7,6 +7,12 @@ Two different things, kept apart:
 - **The data it displays** (amounts, dates, month names) follows the regional format: `en-GB` writes `05/12/2026` and
   `en-US` writes `12/5/2026`. `Intl` already knows these rules for every locale, so they are never written by hand.
 
+## A single language
+
+What follows is for an application offered in several languages. With only one, there is no translation file nor
+`useLocale()`: texts are written where they are shown, error messages stay in their table, and data is formatted with
+`Intl` for a fixed locale (`'fr-FR'`), where it is displayed.
+
 ## One file per language
 
 ```ts

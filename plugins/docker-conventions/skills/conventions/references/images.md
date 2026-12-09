@@ -55,7 +55,9 @@ CMD ["node", "dist/src/index.js"]
 ```
 
 - **Multi-stage**: the build stage installs everything and compiles, the final stage only installs the production
-  dependencies and copies the build. Dev tools, sources and tests never reach the final image.
+  dependencies and copies the build. Dev tools, sources and tests never reach the final image. With nothing to compile
+  (Bun running TypeScript directly), one stage installing the production dependencies (`bun install --production`) is
+  enough.
 - **The lockfile is copied and installed before the code**, so Docker reuses the dependencies layer as long as the
   lockfile doesn't change.
 - **It runs as the image's non-root user.**
@@ -63,7 +65,8 @@ CMD ["node", "dist/src/index.js"]
   nginx image (see `nginx.md`).
 - **Images carry a label naming the project** (`app=<project>`, set by the Dockerfile's `LABEL` or the CI's build), so
   the server can remove its unused images without touching other projects': `docker image prune -af --filter
-  "label=app=<project>"`.
+  "label=app=<project>"`. It matters with images pulled from a registry, which keep their tags: built on the server, an
+  image replaced by a new build loses its name, and `docker image prune -f` only removes such unused, nameless images.
 
 ## The server must receive the stop signals
 
