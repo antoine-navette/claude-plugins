@@ -9,7 +9,7 @@ presentation/
 ├── server.ts        # startServer(app): listens on the internal port
 ├── routes/<resource>/<intent>.route.ts
 ├── middlewares/     # isAuthenticated, isAdmin...
-├── schemas/         # Zod schemas of the responses, one per error code too
+├── schemas/         # Zod schemas of the responses, one per error code too, and of the value objects read
 └── presenters/
 ```
 
@@ -73,6 +73,20 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
   the frontend generates its types from it.
 - **The request schema only checks the shape** (types, required fields): a failure is a `400`. Business rules belong to
   the entities (see `domain.md`). Ids come in as strings and are cast to their branded type when passed to the use case.
+- **A value object or a standard type is read by its own schema**, which checks what makes the value exist (bounds, a
+  real day) and builds it, so the route never holds an unchecked value. Its `.meta({ id })` comes after the
+  `.transform()`, and names the input in the spec. The responses write the shape themselves, an inline `z.object()` or
+  `z.iso.date()`, since a transform can't describe an output.
+
+  ```ts
+  export const positionSchema = z
+      .object({
+          latitude: z.number().min(-90).max(90),
+          longitude: z.number().min(-180).max(180),
+      })
+      .transform(({ latitude, longitude }) => new Position(latitude, longitude))
+      .meta({ id: 'Position' });
+  ```
 - **A variant field has one schema**, `z.discriminatedUnion('type', [...])` registered with `.meta({ id })`, shared by
   the requests and the responses. A field sent to a variant that doesn't have it is an unknown key, dropped like any
   other.
@@ -86,7 +100,7 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
 
   | Failure                                          | Status | Response code                                      |
   | ------------------------------------------------ | ------ | -------------------------------------------------- |
-  | Shape of the request (missing field, wrong type) | 400    | `BAD_REQUEST`                                      |
+  | Malformed request (wrong type, impossible value) | 400    | `BAD_REQUEST`                                      |
   | Not authenticated, session gone                  | 401    | `UNAUTHORIZED`                                     |
   | Resource not accessible to this user             | 403    | `FORBIDDEN`                                        |
   | Resource not found                               | 404    | precise (`ALERT_NOT_FOUND`)                        |

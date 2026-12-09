@@ -69,9 +69,32 @@ parameters in the routes.
 
 ## Value objects and child entities
 
-- **A value object** (no identity, e.g. `Position`) follows the same pattern: private constructor, brand,
-  `create()` returning a tuple, `reconstitute()`. It lives in `domain/value-objects/`, as it can be shared by several
-  entities.
+- **A value object** (no identity, e.g. `Position`) behaves like a standard type (`Temporal.PlainDate`, `ObjectId`): a
+  public constructor that throws a `RangeError` on an impossible value, a brand, and no tuple. Out of range, a latitude
+  isn't a refused position, it isn't a position at all, like February 30th isn't a date. The request's schema checks
+  the same bounds and builds it (see `presentation.md`), so the constructor only guards against a bug or corrupted
+  data, ending in a 500. It lives in `domain/value-objects/`, as it can be shared by several entities.
+
+  ```ts
+  export class Position {
+      declare private readonly brand: 'Position';
+
+      constructor(
+          public readonly latitude: number,
+          public readonly longitude: number,
+      ) {
+          if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+              throw new RangeError(`Invalid latitude: ${latitude}`);
+          }
+          if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+              throw new RangeError(`Invalid longitude: ${longitude}`);
+          }
+      }
+  }
+  ```
+
+  A rule that depends on the context ("in France", "not in the future") isn't the value object's: it belongs to the
+  entity using it, which returns a code (a 422).
 - **A standard type replaces a value object when it covers the concept**: a day is a `Temporal.PlainDate`, a month a
   `Temporal.PlainYearMonth`, globals like `Date`, so the domain still imports nothing. The entity keeps its own rules
   on them (from 1970, not in the future), and compares them with `Temporal.PlainDate.compare()`, since `<` throws on

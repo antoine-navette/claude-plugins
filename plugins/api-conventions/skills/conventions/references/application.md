@@ -57,11 +57,9 @@ export class CancelAlertCommand {
   use cases' constructors by hand. It is the only file that knows every concrete class.
 - **The clock is read once**, as the first line, and passed to every entity method (see `domain.md`).
 - **Parameters are the raw input**, as the presentation received it. Primitives are written `string` or `number`, not
-  `User['email']`. A value object's raw shape is written out (`position: { latitude: number; longitude: number }`), and
-  the use case builds the value object from it (`Position.create(position.latitude, position.longitude)`), forwarding
-  its code. `Entity['field']` is only used when the raw input already is the domain's value: an id, a variant field
-  (`Transaction['kind']`). A standard type the route already parsed is passed as it is: a date is a
-  `Temporal.PlainDate`, read from its ISO string by the route's schema.
+  `User['email']`. `Entity['field']` is only used when the raw input already is the domain's value: an id, a variant
+  field (`Transaction['kind']`). A value object or a standard type is received already built by the route's schema:
+  `position: Position`, `date: Temporal.PlainDate`.
 - **It returns a tuple** and forwards the domain's codes as they are (`if (code) return [null, code] as const;`), adding
   its own: not found, not owned.
 
