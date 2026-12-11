@@ -63,10 +63,14 @@ const TransactionsPage = () => {
         };
     }, []);
 
-    if (state.status === 'loading') return <Spinner />;
-    if (state.status === 'error') return <ErrorPage code={state.code} />;
-
-    return (/* the page, top to bottom */);
+    return (
+        <>
+            {/* The title, the navigation: everything that doesn't depend on the request */}
+            {state.status === 'loading' && <p>{t.common.loading}</p>}
+            {state.status === 'error' && <p>{t.errors.messages[state.code]}</p>}
+            {state.status === 'success' && /* what does */}
+        </>
+    );
 };
 ```
 
@@ -75,6 +79,10 @@ const TransactionsPage = () => {
   is written inline in the `useState`, not as a separate type used once.
 - **It calls the services directly** and decides what to show, top to bottom, in one file. Understanding a screen means
   opening one file.
+- **What doesn't depend on the request is shown right away**: the title, the navigation, the links. Only the part that
+  does waits or shows the error, so a failed request never takes the rest of the screen with it. Data that only
+  completes a page (each month's savings on the year's cards) never blocks it: the page works without it, and shows it
+  once loaded. `ErrorPage` is for a page that can't exist (a URL that isn't a month), not for a failed load.
 - **A page may be long.** A long page that reads top to bottom is better than ten files each used once.
 
 ## A modal is a screen too

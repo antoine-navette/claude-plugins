@@ -67,6 +67,9 @@ export class MongoUserRepository implements UserRepository {
   aggregates is a reader: one query (a `$lookup`, a join), then each part goes through its own mapper, and the result
   is an entity enriched with
   `Object.assign(MongoAlertMapper.toDomain(alert), { user: MongoUserMapper.toDomain(user) })`.
+- **A reader returning a read model converts the store's result itself**, field by field, with no mapper of its own:
+  the result has no stored shape to map back to. The pipeline's output gets a type (`MongoMonthlySummaryResult`), and
+  what the store computes stays in the store (`$group` with conditional `$sum`s, rather than summing in code).
 
 ## Mappers
 

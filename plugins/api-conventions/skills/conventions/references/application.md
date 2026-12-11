@@ -62,6 +62,8 @@ export class CancelAlertCommand {
   `position: Position`, `date: Temporal.PlainDate`.
 - **It returns a tuple** and forwards the domain's codes as they are (`if (code) return [null, code] as const;`), adding
   its own: not found, not owned.
+- **It checks what its parameters ask together**, which the route can't: a range's ends in order, its length
+  (`MONTH_RANGE_INVALID`), answered with a 422. The route only checks that each one can be read.
 
 ## What a use case does, and doesn't
 
@@ -79,26 +81,48 @@ export class CancelAlertCommand {
 - **It takes the entity rather than its id when the caller already has it**: the presentation loads the authenticated
   session and user, so `LogoutCommand` takes the session and `RequestEmailVerificationCommand` takes the user, instead
   of loading them a second time.
-- **It returns entities, never plain objects.** To return an entity with related data, it adds it with
-  `Object.assign(alert, { shops })`, which keeps the class and its brand while adding the field to the type. Spreading
-  it (`{ ...alert, shops }`) would turn it into a plain object, which no longer passes for an `Alert`. Turning entities
-  into a response is the presentation's job (presenters).
+- **It returns entities, never plain objects**, except a reader's read model (below). To return an entity with related
+  data, it adds it with `Object.assign(alert, { shops })`, which keeps the class and its brand while adding the field to
+  the type. Spreading it (`{ ...alert, shops }`) would turn it into a plain object, which no longer passes for an
+  `Alert`. Turning entities into a response is the presentation's job (presenters).
 
 ## Readers
 
 Repositories only return their own aggregate (see `domain.md`). A query displaying data from several aggregates at
-once (the active alerts of a shop, each with its user) would then need one request per aggregate. A reader is a read
-interface shaped for that display, answered in a single request by the infrastructure (a join, an aggregation
-pipeline):
+once (the active alerts of a shop, each with its user) would then need one request per aggregate, and one showing
+totals would load every entity to add them up. A reader is a read interface shaped for that display, answered in a
+single request by the infrastructure (a join, an aggregation pipeline):
 
 ```ts
 export interface ActiveAlertsReader {
     findManyByShopId: (shopId: Shop['id'], now: Date) => Promise<(Alert & { user: User })[]>;
 }
+
+// A read model: what the display needs, which no entity is
+export type MonthlySummary = Readonly<{
+    month: Temporal.PlainYearMonth;
+    incomes: number;
+    expenses: number;
+}>;
+
+export interface MonthlySummariesReader {
+    // Only the months with at least one transaction: the client fills in the others
+    findManyByUserIdAndMonthRange: (
+        userId: Transaction['userId'],
+        from: Temporal.PlainYearMonth,
+        to: Temporal.PlainYearMonth,
+    ) => Promise<MonthlySummary[]>;
+}
 ```
 
 - **Its interface lives in the application** (`application/readers/alert/active-alerts.reader.ts`), not the domain: it
   serves a screen, not a business rule.
-- **It returns entities enriched with related ones**, rebuilt with `reconstitute()`, and holds no business rule.
+- **It returns entities enriched with related ones**, rebuilt with `reconstitute()`, **or a read model** when the
+  display needs something no entity is (totals, counts): a `Readonly` type declared next to the interface, typed with
+  the domain's values (`Temporal.PlainYearMonth`, branded ids) rather than the store's. Either way, it holds no
+  business rule.
+- **It returns what the store holds, nothing invented**: a month without transactions has no summary, rather than one
+  made of zeros. The client fills in the gaps it shows, and what it receives keeps meaning something (the averages
+  count the months received). The interface's comment says so.
 - **Only queries use it, never commands**: a command changes an aggregate and must load it through its repository, as
   a whole and on its own.

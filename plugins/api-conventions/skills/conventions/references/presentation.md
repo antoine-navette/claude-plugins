@@ -130,9 +130,9 @@ export const AlertPresenter = {
 };
 ```
 
-No entity is sent as is: a presenter converts it explicitly, field by field. Response schemas declare dates as strings
-(`z.iso.datetime()`, or `z.iso.date()` for a calendar day), so the presenter converts them itself instead of leaving it
-to JSON serialization, and the response is validated against what is actually sent.
+No entity is sent as is, nor a reader's read model: a presenter converts it explicitly, field by field. Response schemas
+declare dates as strings (`z.iso.datetime()`, or `z.iso.date()` for a calendar day), so the presenter converts them
+itself instead of leaving it to JSON serialization, and the response is validated against what is actually sent.
 
 A sub-object is copied field by field too, never passed as is, and a variant field goes through a condition on its
 `type`:

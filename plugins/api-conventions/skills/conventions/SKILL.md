@@ -53,7 +53,8 @@ src/
   subject first (`EMAIL_INVALID`). Exceptions are for programmer errors and technical failures.
 - Use cases are commands or queries named after the user's intent, the same name carrying through the route and the
   frontend service. They orchestrate, and never call each other.
-- A repository only returns its own aggregate; a read spanning aggregates goes through a reader.
+- A repository only returns its own aggregate; a read spanning aggregates, or computed by the store (totals), goes
+  through a reader, returning entities or a read model declared next to its interface.
 - Routes handle each code with an `if` and end with `return code satisfies never;`. Presenters convert entities into
   responses explicitly.
 - Entry points load the environment before creating the logger.

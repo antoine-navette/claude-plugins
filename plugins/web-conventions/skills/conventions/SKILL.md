@@ -36,9 +36,9 @@ which applies, point it out and ask before changing anything.
 - Fixed data indexed by a domain type is a typed `Record`. A fixed value stays at the top of the only file using it,
   and moves to `constants/` once a second one does.
 - Entities are `Readonly` types, not classes, with `Date`s for the instants and `Temporal.PlainDate`s for the days the
-  API sends as strings. Mappers convert the API's schemas into them. Values the frontend creates too are value
-  objects, a type and its pure functions under one name, unless a standard type already covers them: dates use
-  `Temporal` directly.
+  API sends as strings, whatever the API calls them (one of its read models is an entity here). Mappers convert the
+  API's schemas into them. Values the frontend creates too are value objects, a type and its pure functions under one
+  name, unless a standard type already covers them: dates use `Temporal` directly.
 - A function goes next to what it handles (a value object, `useLocale()`, the services' helpers, its screen), never in
   a `utils/` drawer.
 - The session is loaded before anything renders, so `useAuth().user` is a user or `null`. Any `UNAUTHORIZED` response
