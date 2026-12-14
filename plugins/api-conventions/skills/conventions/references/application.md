@@ -81,6 +81,10 @@ export class CancelAlertCommand {
 - **It takes the entity rather than its id when the caller already has it**: the presentation loads the authenticated
   session and user, so `LogoutCommand` takes the session and `RequestEmailVerificationCommand` takes the user, instead
   of loading them a second time.
+- **A request that mustn't reveal whether an account exists does the same work either way**:
+  `RequestRegistrationCommand` creates the registration, with its cooldown, whether the email already has an account
+  or not, and only the email sent differs (the link, or a reminder that the account exists). The answer, its timing
+  and its errors then can't tell the two apart. Generating a token that is never sent costs nothing.
 - **It returns entities, never plain objects**, except a reader's read model (below). To return an entity with related
   data, it adds it with `Object.assign(alert, { shops })`, which keeps the class and its brand while adding the field to
   the type. Spreading it (`{ ...alert, shops }`) would turn it into a plain object, which no longer passes for an

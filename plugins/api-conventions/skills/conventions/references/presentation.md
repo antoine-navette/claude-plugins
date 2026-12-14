@@ -67,7 +67,11 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
   repeating the resource even though the folder already gives it.
 - **URLs stay resource-oriented**: `POST /alerts`, `GET /alerts/:id`, `DELETE /transactions/:id`. An action that isn't
   a plain create, read, update or delete gets its own verb as a `POST` on the resource: `POST /alerts/:id/cancel`,
-  `POST /email-verifications/:token/verify`.
+  `POST /registrations/complete`.
+- **Something stored with a lifecycle is a resource, named by a noun**, even when it only leads to another one: a
+  registration is requested with `POST /registrations` and finished with `POST /registrations/complete`, a password
+  reset likewise under `/password-resets`. Actions that only open or close the connection, without anything of their
+  own to store, are grouped under `/auth`: `POST /auth/login`, `POST /auth/logout`.
 - **Every status the route can return is declared**, `400`, `429` and `500` included, so the OpenAPI spec generated
   from the schemas is complete. A response without a body is declared `204: {}`. The generated spec is committed, and
   the frontend generates its types from it.
@@ -156,11 +160,19 @@ writes it.
   secure context, so development works too), `SameSite=Strict`, path `/`.
 - **Only the token's hash is stored** (SHA-256 through a `TokenHasher` port), never the token itself: a copy of the
   database then can't be used to act as anyone. This holds for every token the server only has to verify (sessions,
-  email verification, password reset). The clear token only exists in the cookie and in memory.
+  registration links, password reset). The clear token only exists in the cookie, the link, and in memory.
+- **A token never goes in a URL the server receives**: the reverse proxy's access logs and the API's request logs keep
+  URLs, and they travel further (a log service). The API takes it in the body (`POST /registrations/complete` with
+  `{ token, password }`), never as a path or query parameter. A link sent by email puts it in the fragment
+  (`/register/complete#<token>`), which browsers never send, and the web page reads it there before sending it in the
+  body.
 - **The session carries its token and its user on the fly**: `AuthenticateCommand`, `LoginCommand` and
   `RegisterCommand` all return `Object.assign(session, { token, user })`, rather than the session, the token and the
   user side by side. The same shape then flows everywhere, and `reply.setSessionCookie(session)` reads what it needs
   from it.
+- **Any entity whose token is only stored hashed carries it the same way**, once generated:
+  `Object.assign(registration, { token })`, typed `Registration & { token: string }`, down to the ports
+  (`EmailSender.sendRegistration(registration)`), rather than a token passed beside the entity.
 - **The `isAuthenticated` preHandler** reads the cookie and calls `AuthenticateCommand`. It answers `401 UNAUTHORIZED`
   itself for any failure (no cookie, unknown or expired session, deleted user), sets `request.session`, replaces
   `request.log` with a child logger carrying `sessionId` and `userId`, and renews the cookie, since sessions slide.

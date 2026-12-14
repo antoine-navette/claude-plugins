@@ -204,6 +204,10 @@ The pages' URLs, read from their params and built for links (`parseMonth`, `mont
 which imports them, would form a cycle. A URL starts with a fixed segment (`/year/2026`, `/month/2026-12`), so that a
 dynamic one never competes with the other pages (`/profile`), and writes its values as the API does (`2026-12`).
 
+A token never goes in a page's path or query, which the server receives and logs, but in its fragment
+(`/register/complete#<token>`), which browsers never send. The page reads it from `location.hash` and sends it to the
+API in a request's body.
+
 ## No global state library by default
 
 The only data shared between screens is the signed-in user, held in a context (see `session-and-errors.md`). Each page

@@ -13,7 +13,7 @@ infrastructure/
 │   ├── repositories/
 │   └── readers/
 ├── adapters/           # the other ports: argon2.password-hasher.ts, crypto.token-generator.ts...
-├── templates/          # the content of what the adapters send: email-verification.template.ts...
+├── templates/          # the content of what the adapters send: registration.template.ts...
 │   └── layouts/        # the frame shared by several templates: email.layout.ts
 └── config/             # environment, logger, connections
 ```
@@ -126,17 +126,27 @@ export const MongoAlertMapper = {
 ```ts
 // domain/ports/email-sender.ts
 export interface EmailSender {
-    sendEmailVerification: (user: User, token: string) => Promise<void>;
+    sendRegistration: (registration: Registration & { token: string }) => Promise<void>;
+    sendAccountAlreadyExists: (user: User) => Promise<void>;
 }
 
-// infrastructure/templates/email-verification.template.ts
-export const emailVerificationTemplate: Record<'en' | 'fr', (link: string) => { subject: string; html: string }> = {
+// infrastructure/adapters/nodemailer.email-sender.ts
+sendRegistration = async (registration: Registration & { token: string }) => {
+    const { subject, html } = registrationTemplate[LANGUAGES[registration.locale]](
+        // In the fragment, which browsers never send: the token stays out of every server's logs
+        `${this.webUrl}/register/complete#${registration.token}`,
+    );
+    await this.transporter.sendMail({ from: this.from, to: registration.email, subject, html });
+};
+
+// infrastructure/templates/registration.template.ts
+export const registrationTemplate: Record<'en' | 'fr', (link: string) => { subject: string; html: string }> = {
     en: (link) => ({
-        subject: 'Verify your email address',
+        subject: 'Finish creating your account',
         html: emailLayout({
             language: 'en',
-            title: 'Verify your email address',
-            button: { label: 'Verify my email', link },
+            title: 'Finish creating your account',
+            button: { label: 'Create my account', link },
             // ...the other texts
         }),
     }),
@@ -144,14 +154,17 @@ export const emailVerificationTemplate: Record<'en' | 'fr', (link: string) => { 
 };
 ```
 
-- **The port has one method per email, named after its intent**, and takes what the email is about (the user, a
-  token), never a subject or HTML. The use case only decides that an email goes out; its content, language and sender
-  are the adapter's concern. The sender address and the web URL the links point to are passed to the adapter's
-  constructor, not to the use cases.
+- **The port has one method per email, named after its intent**, and takes what the email is about (the user, the
+  registration with its token), never a subject or HTML. The use case only decides that an email goes out; its
+  content, language and sender are the adapter's concern. The sender address and the web URL the links point to are
+  passed to the adapter's constructor, not to the use cases.
+- **Links are built by the adapter**, which holds the web URL and knows the web's routes: a template receives a ready
+  link, and a use case never sees one. A web route that changes is then changed in one file.
 - **Templates are TypeScript, in `infrastructure/templates/`**: one file per email, holding a `Record` with one version
   per language, each a function of the email's variables. A missing translation or variable fails the build, there is
   no template engine, and they are compiled with the rest, so nothing extra has to be copied into the image.
-- **The language comes from the recipient's stored preference**, mapped through a `Record` over every locale, so a new
+- **The language comes from the recipient's stored preference**, or before an account exists, from the locale the
+  request carried, stored with it (a registration). It is mapped through a `Record` over every locale, so a new
   locale without a language fails the build too.
 - **With a single language**, a template is just the function, without the `Record` or the language lookup: the rest
   stays the same, and adding a language later only wraps it.

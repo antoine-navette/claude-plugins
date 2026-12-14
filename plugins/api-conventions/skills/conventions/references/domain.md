@@ -106,6 +106,11 @@ parameters in the routes.
     for the mapper, or a constant (`User.EMAIL_VERIFICATION_TOKEN_LENGTH`);
   - there is no repository for it: the parent is loaded, changed through its methods, and saved whole, so rules
     spanning the children (exactly one owner) are enforced in one place and written in one operation.
+- **A step before another entity exists is an entity of its own**, not a child: a registration comes before its
+  user, so it has its own aggregate and repository. It holds the rules of the step: its factory receives the previous
+  one to apply a cooldown (`Registration.create(..., previous, now)`), and finishing it checks its own rule (not
+  expired) then calls the other entity's factory (`registration.complete(...)` calls `User.register(...)`). The
+  dependency goes one way: `User` knows nothing of registrations.
 - Separate aggregates (a user, its sessions, its transactions) only reference each other by id. Merge into one
   aggregate when there is a real joint invariant and a bounded number of children, not just because two things are
   related.
