@@ -67,14 +67,20 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
   repeating the resource even though the folder already gives it.
 - **URLs stay resource-oriented**: `POST /alerts`, `GET /alerts/:id`, `DELETE /transactions/:id`. An action that isn't
   a plain create, read, update or delete gets its own verb as a `POST` on the resource: `POST /alerts/:id/cancel`,
-  `POST /registrations/complete`.
+  `POST /registrations/current/complete`.
 - **Something stored with a lifecycle is a resource, named by a noun**, even when it only leads to another one: a
-  registration is requested with `POST /registrations` and finished with `POST /registrations/complete`, a password
-  reset likewise under `/password-resets`. Actions that only open or close the connection, without anything of their
-  own to store, are grouped under `/auth`: `POST /auth/login`, `POST /auth/logout`.
+  registration is requested with `POST /registrations`, read with `GET /registrations/current` and finished with
+  `POST /registrations/current/complete`, a password reset likewise under `/password-resets`. `current` is the one the
+  request's token designates, as `/users/me` is the user the session cookie designates. Actions that only open or
+  close the connection, without anything of their own to store, are grouped under `/auth`: `POST /auth/login`,
+  `POST /auth/logout`.
 - **Every status the route can return is declared**, `400`, `429` and `500` included, so the OpenAPI spec generated
   from the schemas is complete. A response without a body is declared `204: {}`. The generated spec is committed, and
   the frontend generates its types from it.
+- **No response is cached by the browser**: an `onSend` hook sets `Cache-Control: no-store` unless the route set its
+  own header (a static file). Every response is private and may change at any time, and without it a browser may
+  reuse one on its own, by URL only: a `GET /registrations/current` answered for another token, kept even through a
+  forced reload.
 - **The request schema only checks the shape** (types, required fields): a failure is a `400`. Business rules belong to
   the entities (see `domain.md`). Ids come in as strings and are cast to their branded type when passed to the use case.
 - **A value object or a standard type is read by its own schema**, which checks what makes the value exist (bounds, a
@@ -161,11 +167,15 @@ writes it.
 - **Only the token's hash is stored** (SHA-256 through a `TokenHasher` port), never the token itself: a copy of the
   database then can't be used to act as anyone. This holds for every token the server only has to verify (sessions,
   registration links, password reset). The clear token only exists in the cookie, the link, and in memory.
-- **A token never goes in a URL the server receives**: the reverse proxy's access logs and the API's request logs keep
-  URLs, and they travel further (a log service). The API takes it in the body (`POST /registrations/complete` with
-  `{ token, password }`), never as a path or query parameter. A link sent by email puts it in the fragment
-  (`/register/complete#<token>`), which browsers never send, and the web page reads it there before sending it in the
-  body.
+- **A token is a credential, sent in the `Authorization: Bearer` header**, never in the URL nor in the body. The reverse
+  proxy's access logs and the API's request logs keep URLs, and they travel further (a log service); no log keeps the
+  headers, and the logger masks `authorization` (`redact: ['headers.authorization', '*.headers.authorization']`) in
+  case one ever does. A read is then a real `GET` (`GET /registrations/current`), and an action keeps its data alone in
+  the body (`POST /registrations/current/complete` with `{ password }`), as a signed-in request keeps the session in
+  its cookie. The route's schema only checks the shape (`authorization: z.string().startsWith('Bearer ')`), a
+  missing or malformed header being a `400`, and passes `authorization.slice('Bearer '.length)` to the use case, which
+  answers an unknown token with its not-found code. A link sent by email puts the token in the fragment
+  (`/register/complete#<token>`), which browsers never send, and the web page reads it there.
 - **The session carries its token and its user on the fly**: `AuthenticateCommand`, `LoginCommand` and
   `RegisterCommand` all return `Object.assign(session, { token, user })`, rather than the session, the token and the
   user side by side. The same shape then flows everywhere, and `reply.setSessionCookie(session)` reads what it needs

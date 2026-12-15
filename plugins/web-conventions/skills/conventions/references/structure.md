@@ -206,7 +206,7 @@ dynamic one never competes with the other pages (`/profile`), and writes its val
 
 A token never goes in a page's path or query, which the server receives and logs, but in its fragment
 (`/register/complete#<token>`), which browsers never send. The page reads it from `location.hash` and sends it to the
-API in a request's body.
+API in the `Authorization: Bearer` header, passed in the call's `params.header`.
 
 ## No global state library by default
 
