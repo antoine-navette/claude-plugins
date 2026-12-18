@@ -95,7 +95,9 @@ export const MongoAlertMapper = {
   payload.
 - **`toDomain()` calls `reconstitute()`**, the only caller besides tests, and casts the stored ids back to branded ids.
   A child entity goes through its parent's exposed reconstitution (`Shop.reconstituteEmployee`), a value object through
-  its own mapper, which calls its constructor.
+  its own mapper, which calls its constructor, when it is stored in a shape of its own (a position as a GeoJSON
+  point). Stored as its text form, it is built and written in place: `new Email(document.email)`,
+  `user.email.toString()`.
 - **The stored shape is a plain type** (`MongoAlertDocument`), declared in `documents/`: no class, no `Readonly`.
   References are stored in the store's native id type (`ObjectId`), instants as dates, and days without time as ISO
   strings (`"2026-12-07"`, `date.toString()` and `Temporal.PlainDate.from()`): they sort like the days, so a month is a

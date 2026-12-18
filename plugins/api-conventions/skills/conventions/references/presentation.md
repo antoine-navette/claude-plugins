@@ -90,13 +90,21 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
 
   ```ts
   export const positionSchema = z
-      .object({
-          latitude: z.number().min(-90).max(90),
-          longitude: z.number().min(-180).max(180),
-      })
+      .object({ latitude: z.number(), longitude: z.number() })
+      .refine(({ latitude, longitude }) => Position.isValid(latitude, longitude))
       .transform(({ latitude, longitude }) => new Position(latitude, longitude))
-      .meta({ id: 'Position' });
+      .meta({ id: 'Position', description: 'Latitude from -90 to 90, longitude from -180 to 180' });
+
+  export const emailSchema = z
+      .string()
+      .refine(Email.isValid)
+      .transform((value) => new Email(value))
+      .meta({ id: 'Email', description: 'Lowercase, without whitespace, of the form local@domain.tld' });
   ```
+
+  The schema checks with the value object's `isValid()`, never a rule of its own: the spec loses the bounds, which a
+  `description` gives back in words, but the rule is written once. Not `z.email()` for an email either: its rule
+  differs, and an email it accepts could make the constructor throw.
 - **A variant field has one schema**, `z.discriminatedUnion('type', [...])` registered with `.meta({ id })`, shared by
   the requests and the responses. A field sent to a variant that doesn't have it is an unknown key, dropped like any
   other.
@@ -105,7 +113,7 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
 
 - **Each code of the use case is handled by an `if`, and the block ends with `return code satisfies never;`**: a new
   code returned by the use case fails the build until the route handles it. Codes sharing a response share an `if`
-  (`code === 'EMAIL_INVALID' || code === 'PASSWORD_TOO_WEAK'`).
+  (`code === 'SHOP_NAME_INVALID' || code === 'PASSWORD_TOO_WEAK'`).
 - **The status follows the nature of the failure**:
 
   | Failure                                          | Status | Response code                                      |

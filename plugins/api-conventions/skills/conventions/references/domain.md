@@ -69,11 +69,14 @@ parameters in the routes.
 
 ## Value objects and child entities
 
-- **A value object** (no identity, e.g. `Position`) behaves like a standard type (`Temporal.PlainDate`, `ObjectId`): a
-  public constructor that throws a `RangeError` on an impossible value, a brand, and no tuple. Out of range, a latitude
-  isn't a refused position, it isn't a position at all, like February 30th isn't a date. The request's schema checks
-  the same bounds and builds it (see `presentation.md`), so the constructor only guards against a bug or corrupted
-  data, ending in a 500. It lives in `domain/value-objects/`, as it can be shared by several entities.
+- **A value object** (no identity, e.g. `Position`, `Email`) behaves like a standard type (`Temporal.PlainDate`,
+  `ObjectId`): a public constructor that throws a `RangeError` on an impossible value (a value outside the allowed
+  ones, not only a number out of bounds), a brand, and no tuple. Out of range, a latitude isn't a refused position, it
+  isn't a position at all, like February 30th isn't a date. The rule lives once, in a static `isValid()`, which the
+  constructor calls and the request's schema calls too before building it (see `presentation.md`), like
+  `ObjectId.isValid()`. Never exposed as constants (bounds, a regex) for the schema to copy: a rule added later would be
+  missed. The constructor then only guards against a bug or corrupted data, ending in a 500. It lives in
+  `domain/value-objects/`, as it can be shared by several entities.
 
   ```ts
   export class Position {
@@ -83,15 +86,40 @@ parameters in the routes.
           public readonly latitude: number,
           public readonly longitude: number,
       ) {
-          if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-              throw new RangeError(`Invalid latitude: ${latitude}`);
-          }
-          if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-              throw new RangeError(`Invalid longitude: ${longitude}`);
+          if (!Position.isValid(latitude, longitude)) {
+              throw new RangeError(`Invalid position: ${latitude}, ${longitude}`);
           }
       }
+
+      static isValid = (latitude: number, longitude: number) =>
+          Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 &&
+          Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
+  }
+
+  export class Email {
+      declare private readonly brand: 'Email';
+
+      constructor(private readonly value: string) {
+          if (!Email.isValid(value)) throw new RangeError(`Invalid email: ${value}`);
+      }
+
+      static isValid = (value: string) => value === value.toLowerCase() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+      toString = () => this.value;
   }
   ```
+
+- **A single value is private, read through `toString()`**, like `URL` or `ObjectId`: one asks for the email, not for
+  its value, and `${email}` works. Several values are public fields, each meaningful on its own (`position.latitude`).
+  Both at once only when the whole has a standard text form, as `Temporal.PlainDate` has its ISO date.
+- **Worth a value object**: a value with a rule that makes it exist, passed around between places that must be able to
+  rely on it (an email, read by the routes, held by a user and a registration, queried by the repositories). The type
+  then carries the proof: once built, it is never checked again, and the branches handling an invalid one disappear.
+  A value without a rule of its own (a label), or used in one place, stays a primitive with its rule in the entity.
+- **Making a value object's rule stricter is a migration**: the stored values are rebuilt through its constructor, and
+  one that no longer passes would throw on every read. Decide first what becomes of them. A rule only applied when a
+  value is chosen, and never stored as is (a password, kept hashed), can change at any time, but the check that reads
+  it back (a login) must then stay lenient.
 
   A rule that depends on the context ("in France", "not in the future") isn't the value object's: it belongs to the
   entity using it, which returns a code (a 422).
@@ -191,8 +219,8 @@ A port is an interface saying what the inner layers need from the outside world.
   returns its value directly.
 - Private validators return a code or `null`, and the caller forwards it: `if (code) return [null, code] as const;`.
 - Codes are `UPPER_SNAKE_CASE` string literals, never `Error` subclasses. They name the subject first, then what is
-  wrong: `EMAIL_INVALID`, `PASSWORD_TOO_WEAK`, `ALERT_EXPIRED`, `USER_NOT_FOUND`, never `INVALID_EMAIL`. The codes of
-  one resource then sort together. Generic HTTP codes keep their status name (`BAD_REQUEST`, `UNAUTHORIZED`).
+  wrong: `SHOP_NAME_INVALID`, `PASSWORD_TOO_WEAK`, `ALERT_EXPIRED`, `USER_NOT_FOUND`, never `INVALID_SHOP_NAME`. The
+  codes of one resource then sort together. Generic HTTP codes keep their status name (`BAD_REQUEST`, `UNAUTHORIZED`).
 - **Exceptions are only for what can't be recovered**: a programmer error (a state that should be impossible, e.g. a
   token of the wrong length, which means the generator is miswired) or a technical failure. They are never caught to be
   turned into a business code; they reach the global error handler and become a 500.

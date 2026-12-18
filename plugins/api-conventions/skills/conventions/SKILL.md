@@ -50,7 +50,7 @@ src/
 - Variants of an entity that differ only by their data are one field holding a discriminated union on `type`, always
   replaced as a whole. Subclasses are for variants that behave differently.
 - Expected failures are returned, never thrown: `[value, null] | [null, 'CODE']`, or `'CODE' | null`. Codes name the
-  subject first (`EMAIL_INVALID`). Exceptions are for programmer errors and technical failures.
+  subject first (`SHOP_NAME_INVALID`). Exceptions are for programmer errors and technical failures.
 - Use cases are commands or queries named after the user's intent, the same name carrying through the route and the
   frontend service. They orchestrate, and never call each other.
 - A repository only returns its own aggregate; a read spanning aggregates, or computed by the store (totals), goes
