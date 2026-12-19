@@ -57,6 +57,9 @@ src/
   through a reader, returning entities or a read model declared next to its interface.
 - Routes handle each code with an `if` and end with `return code satisfies never;`. Presenters convert entities into
   responses explicitly.
+- A request's input is written in its route; the shared schemas sit in `errors/`, `resources/` or `values/`. Every
+  object is a `z.strictObject`, except a route's `headers`. A value read through a transform is named after what it
+  produces, and gets an `Output` schema only when it describes a format or a shape once.
 - Entry points load the environment before creating the logger.
 
 ## References

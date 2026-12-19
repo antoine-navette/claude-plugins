@@ -9,7 +9,10 @@ presentation/
 ├── server.ts        # startServer(app): listens on the internal port
 ├── routes/<resource>/<intent>.route.ts
 ├── middlewares/     # isAuthenticated, isAdmin...
-├── schemas/         # Zod schemas of the responses, one per error code too, and of the value objects read
+├── schemas/
+│   ├── errors/      # one per error code: alert-not-found.schema.ts, bad-request.schema.ts
+│   ├── resources/   # what a presenter sends: alert.schema.ts, shop.schema.ts
+│   └── values/      # what several routes read or send: position.schema.ts, bearer-token.schema.ts
 └── presenters/
 ```
 
@@ -22,7 +25,7 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
         url: '/alerts/:id/cancel',
         schema: {
             tags: ['Alert'],
-            params: z.object({ id: z.string() }),
+            params: z.strictObject({ id: z.string() }),
             response: {
                 200: alertSchema,
                 400: badRequestSchema,
@@ -81,32 +84,59 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
   own header (a static file). Every response is private and may change at any time, and without it a browser may
   reuse one on its own, by URL only: a `GET /registrations/current` answered for another token, kept even through a
   forced reload.
+- **The request's values are read where they are used**, `request.body.email`, `request.params.id`, never destructured
+  first: the path says where each value comes from, and a destructuring line adds nothing for a value used once.
+  Ids come in as strings and are cast to their branded type when passed to the use case.
+
+## Schemas
+
 - **The request schema only checks the shape** (types, required fields): a failure is a `400`. Business rules belong to
-  the entities (see `domain.md`). Ids come in as strings and are cast to their branded type when passed to the use case.
+  the entities (see `domain.md`).
+- **A request's input is written in its route** (`body`, `params`, `querystring`, `headers`), even a long one: it
+  describes what this route receives, and only serves it. What it reuses comes from `schemas/values/`.
+- **Each file of `schemas/` belongs to one folder**: `errors/` for an error body, `resources/` for what a presenter
+  sends, `values/` for a value several routes read or send, or that is read through a check or a transform (a value
+  object, a `Temporal` type, a variant field, a bearer token). A `values/` schema may serve the input only, the output
+  only, or both.
+- **Every object is a `z.strictObject`**: a key the API doesn't know is a `400`, not silently dropped, as an entity
+  refuses a value rather than fixing it. The body, the params and the query are written by our own client, so an
+  unknown key there is a bug. Only a route's `headers` stay a `z.object`, with a comment saying why: a request always
+  carries headers the route doesn't read (`host`, `user-agent`, `cookie`). The responses strip unknown keys anyway, so
+  the input and the output describe the same shape, and the spec doesn't split a shared schema into `X` and `XOutput`.
 - **A value object or a standard type is read by its own schema**, which checks what makes the value exist (bounds, a
-  real day) and builds it, so the route never holds an unchecked value. Its `.meta({ id })` comes after the
-  `.transform()`, and names the input in the spec. The responses write the shape themselves, an inline `z.object()` or
-  `z.iso.date()`, since a transform can't describe an output.
+  real day) and builds it, so the route never holds an unchecked value. It is named after what it produces
+  (`emailSchema` gives an `Email`, `plainDateSchema` a `Temporal.PlainDate`). Its `.meta({ id })` comes after the
+  `.transform()`, and names the input in the spec.
 
   ```ts
-  export const positionSchema = z
-      .object({ latitude: z.number(), longitude: z.number() })
-      .refine(({ latitude, longitude }) => Position.isValid(latitude, longitude))
-      .transform(({ latitude, longitude }) => new Position(latitude, longitude))
-      .meta({ id: 'Position', description: 'Latitude from -90 to 90, longitude from -180 to 180' });
-
   export const emailSchema = z
       .string()
       .refine(Email.isValid)
       .transform((value) => new Email(value))
-      .meta({ id: 'Email', description: 'Lowercase, without whitespace, of the form local@domain.tld' });
+      .meta({ id: 'Email' });
   ```
 
-  The schema checks with the value object's `isValid()`, never a rule of its own: the spec loses the bounds, which a
-  `description` gives back in words, but the rule is written once. Not `z.email()` for an email either: its rule
-  differs, and an email it accepts could make the constructor throw.
+  The schema checks with the value object's `isValid()`, never a rule of its own: the spec loses the rule, but it is
+  written once. Not `z.email()` for an email either: its rule differs, and an email it accepts could make the
+  constructor throw.
+- **A transform can't describe an output**, so such a value gets a second schema, suffixed `Output`, only when it says
+  something once: a format (`plainYearMonthOutputSchema`, the regex of an ISO month) or a shape several responses
+  share (`positionOutputSchema`). Otherwise a response writes the base type itself (`email: z.string()`,
+  `date: z.iso.date()`). The input is built from the output, so both keep the same format, and the output therefore
+  comes first in the file:
+
+  ```ts
+  export const positionOutputSchema = z.strictObject({ latitude: z.number(), longitude: z.number() });
+
+  export const positionSchema = positionOutputSchema
+      .refine(({ latitude, longitude }) => Position.isValid(latitude, longitude))
+      .transform(({ latitude, longitude }) => new Position(latitude, longitude))
+      .meta({ id: 'Position' });
+  ```
+
+  A value read and sent as is, without a transform (a variant field, an enum), has one schema for both directions.
 - **A variant field has one schema**, `z.discriminatedUnion('type', [...])` registered with `.meta({ id })`, shared by
-  the requests and the responses. A field sent to a variant that doesn't have it is an unknown key, dropped like any
+  the requests and the responses. A field sent to a variant that doesn't have it is an unknown key, refused like any
   other.
 
 ## Codes become responses
@@ -129,8 +159,8 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
 - **The response code is chosen by the route, not copied from the use case.** A 422 is always generic: the client
   validates the same rules before sending, so a 422 reveals a client bug, not a user mistake. Codes that would reveal
   too much are merged: an unknown email and a wrong password both answer `CREDENTIALS_INVALID`.
-- **Every error body is `{ code }`**, with one Zod schema per code, holding a literal and registered for the spec
-  (`.meta({ id })`).
+- **Every error body is `{ code }`**, with one Zod schema per code in `schemas/errors/`, holding a literal and
+  registered for the spec (`.meta({ id })`).
 - **The global error handler only maps framework errors** by their `statusCode` (400 for a malformed body or a failed
   schema, 413, 415, 429), with one `if` per status, then falls back to a 500 that logs the error. Business codes never
   reach it. The not-found handler answers `404 ROUTE_NOT_FOUND`.
@@ -148,9 +178,10 @@ export const AlertPresenter = {
 };
 ```
 
-No entity is sent as is, nor a reader's read model: a presenter converts it explicitly, field by field. Response schemas
-declare dates as strings (`z.iso.datetime()`, or `z.iso.date()` for a calendar day), so the presenter converts them
-itself instead of leaving it to JSON serialization, and the response is validated against what is actually sent.
+No entity is sent as is, nor a reader's read model: a presenter converts it explicitly, field by field, into the schema
+of `schemas/resources/` it is named after. Response schemas declare dates as strings (`z.iso.datetime()`, or
+`z.iso.date()` for a calendar day), so the presenter converts them itself instead of leaving it to JSON serialization,
+and the response is validated against what is actually sent.
 
 A sub-object is copied field by field too, never passed as is, and a variant field goes through a condition on its
 `type`:
@@ -164,7 +195,7 @@ kind:
 ```
 
 TypeScript only flags extra keys on an object written literally: a sub-object passed as is would carry whatever it holds
-at runtime, and the response would rely on the serializer to drop it. Nothing sensitive can go out unless a presenter
+at runtime, and the response would rely on its schema to catch it. Nothing sensitive can go out unless a presenter
 writes it.
 
 ## Authentication
@@ -180,9 +211,10 @@ writes it.
   headers, and the logger masks `authorization` (`redact: ['headers.authorization', '*.headers.authorization']`) in
   case one ever does. A read is then a real `GET` (`GET /registrations/current`), and an action keeps its data alone in
   the body (`POST /registrations/current/complete` with `{ password }`), as a signed-in request keeps the session in
-  its cookie. The route's schema only checks the shape (`authorization: z.string().startsWith('Bearer ')`), a
-  missing or malformed header being a `400`, and passes `authorization.slice('Bearer '.length)` to the use case, which
-  answers an unknown token with its not-found code. A link sent by email puts the token in the fragment
+  its cookie. The header is read by `bearerTokenSchema`, in `schemas/values/`, which only checks the shape
+  (`z.string().startsWith('Bearer ')`, a missing or malformed header being a `400`) and drops the prefix, so the route
+  passes `request.headers.authorization` to the use case as is. The use case answers an unknown token with its
+  not-found code. A link sent by email puts the token in the fragment
   (`/register/complete#<token>`), which browsers never send, and the web page reads it there.
 - **The session carries its token and its user on the fly**: `AuthenticateCommand`, `LoginCommand` and
   `RegisterCommand` all return `Object.assign(session, { token, user })`, rather than the session, the token and the
