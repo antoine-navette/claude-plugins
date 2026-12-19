@@ -202,9 +202,14 @@ stays in it. A function that fits nowhere is often the sign of a missing concept
 The pages' URLs, read from their params and built for links (`parseMonth`, `monthPath`), go in `routes.ts` rather than
 `App.tsx`: a `.tsx` file that exports anything but components loses fast refresh, and pages importing from `App.tsx`,
 which imports them, would form a cycle. A URL starts with a fixed segment (`/year/2026`, `/month/2026-12`), so that a
-dynamic one never competes with the other pages (`/profile`), and writes its values as the API does (`2026-12`). A
-page is named after what the user comes to do (`/login`, `/forgot-password`, `/profile`), not after the API's
-resource (`/sessions`, `/password-resets`, `/users/me`).
+dynamic one never competes with the other pages (`/profile`), and writes its values as the API does (`2026-12`). A page
+is named after what the user comes to do (`/login`, `/forgot-password`, `/profile`), not after the API's resource
+(`/sessions`, `/password-resets`, `/users/me`).
+
+A value the page can do without goes in the query, and the page keeps its address without it: `/` shows the current
+month and `/?month=2026-11` another one, `/statistics` the last 12 months and `/statistics?year=2026` a year. Its
+navigation link stays highlighted whatever the value, and the default needs no URL of its own. A value without which the
+page means nothing goes in the path (`/year/:year`, `/transactions/:id`).
 
 A message for the next page only (the login page saying the password was changed) goes in the navigation's state:
 `navigate('/login', { state: { passwordReset: true } })`, read with `useLocation().state`, typed `unknown`, so read
