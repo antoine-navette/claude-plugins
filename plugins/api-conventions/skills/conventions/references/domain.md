@@ -106,12 +106,17 @@ parameters in the routes.
       static isValid = (value: string) => value === value.toLowerCase() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
       toString = () => this.value;
+
+      equals = (other: Email) => this.value === other.value;
   }
   ```
 
 - **A single value is private, read through `toString()`**, like `URL` or `ObjectId`: one asks for the email, not for
   its value, and `${email}` works. Several values are public fields, each meaningful on its own (`position.latitude`).
   Both at once only when the whole has a standard text form, as `Temporal.PlainDate` has its ISO date.
+- **Two value objects are compared with `equals()`, never `===`**, which tells whether they are the same object, not the
+  same value. Added when the code first compares two of them: most comparisons happen in the database, on the stored
+  values.
 - **Worth a value object**: a value with a rule that makes it exist, passed around between places that must be able to
   rely on it (an email, read by the routes, held by a user and a registration, queried by the repositories). The type
   then carries the proof: once built, it is never checked again, and the branches handling an invalid one disappear.
@@ -224,6 +229,9 @@ A port is an interface saying what the inner layers need from the outside world.
 - **Exceptions are only for what can't be recovered**: a programmer error (a state that should be impossible, e.g. a
   token of the wrong length, which means the generator is miswired) or a technical failure. They are never caught to be
   turned into a business code; they reach the global error handler and become a 500.
+- **An entity method receiving another aggregate it must be related to checks the link, and throws otherwise**:
+  `passwordReset.complete(user, …)` checks that `user.email.equals(this.email)`. The caller found it and is supposed to
+  guarantee it, but a mistake there would act on the wrong account, and the check is one line.
 
 Why: an exception doesn't appear in a function's type, so nothing tells the caller which failures to handle, and a new
 one compiles fine and ends as a 500 in production. Tuples were chosen over `{ success, data | code }` objects, whose

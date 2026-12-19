@@ -84,7 +84,13 @@ export class CancelAlertCommand {
 - **A request that mustn't reveal whether an account exists does the same work either way**:
   `RequestRegistrationCommand` creates the registration, with its cooldown, whether the email already has an account
   or not, and only the email sent differs (the link, or a reminder that the account exists). The answer, its timing
-  and its errors then can't tell the two apart. Generating a token that is never sent costs nothing.
+  and its errors then can't tell the two apart. Generating a token that is never sent costs nothing, and keeps the
+  request the same: making it nullable would spread `null` checks and need a partial unique index. The other way
+  round, `RequestPasswordResetCommand` creates the request for an unknown email too, and sends a "no account with this
+  address" email in the browser's locale, sent with the request since there is no account to take it from.
+- **A link proving control of an inbox only does what it was sent for**: a password reset changes the password,
+  deletes every session and doesn't sign in, so that the login stays the one way in, and what it asks (a second factor)
+  can't be skipped through a reset. A registration does sign in: the account it creates has nothing more to ask.
 - **It returns entities, never plain objects**, except a reader's read model (below). To return an entity with related
   data, it adds it with `Object.assign(alert, { shops })`, which keeps the class and its brand while adding the field to
   the type. Spreading it (`{ ...alert, shops }`) would turn it into a plain object, which no longer passes for an

@@ -19,13 +19,22 @@ with `setUser()`, which login, registration and logout call.
 
 Routes are grouped under guards, which read `useAuth()`:
 
-| Guard          | Lets through          | Otherwise                                               |
-| -------------- | --------------------- | ------------------------------------------------------- |
-| `GuestGuard`   | A visitor, signed out | Redirect to `/`                                         |
-| `AuthGuard`    | A signed-in user      | Redirect to `/login`                                    |
-| `AdminGuard`   | An administrator      | Error page `FORBIDDEN` (always nested in `AuthGuard`)   |
+| Guard        | Lets through       | Otherwise                                             |
+| ------------ | ------------------ | ----------------------------------------------------- |
+| `AuthGuard`  | A signed-in user   | Redirect to `/login`                                  |
+| `AdminGuard` | An administrator   | Error page `FORBIDDEN` (always nested in `AuthGuard`) |
 
 They are display conveniences only: the API protects the data, on every request.
+
+**A user is only moved when the page can't be shown.** Without a session, a private page has nothing to show, so
+`AuthGuard` sends to the login page. A visitor's page (`/login`, `/register`, `/forgot-password`) can always be shown:
+opened signed in, it says so ("You're already signed in as x"), with a link home and a button to log out, instead of
+its form. There is no guard sending signed-in users away: they may have followed a link, or want another account, and
+would land elsewhere without knowing why. A page opened from an email's link (`/reset-password`) works signed in or
+not.
+
+A redirect is then always the visible outcome of an action: once signed in, the login page calls `navigate('/')`
+itself, rather than leaving it to a guard reacting to `setUser()`.
 
 ## Losing the session
 
@@ -33,6 +42,10 @@ A session can disappear while the application is open: signed out in another tab
 which every service goes through, checks every error: when its code is `UNAUTHORIZED`, it calls the callback
 `AuthProvider` registered with `onUnauthorized()`, and never returns (see `api-access.md`). The user becomes `null`,
 and `AuthGuard` redirects to the login page, wherever the user was. Pages never handle `UNAUTHORIZED`.
+
+A page that knows its action deleted this device's session (a password reset of the signed-in account) sets the user to
+`null` itself before moving on. Waiting for a `401` isn't enough: the login page it goes to makes no request, so it
+would say the user, still believed signed in, is already signed in.
 
 ## Errors are codes
 

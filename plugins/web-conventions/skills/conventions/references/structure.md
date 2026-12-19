@@ -17,7 +17,7 @@ src/
 ├── mappers/       # API schema -> entity: UserMapper.ts
 ├── contexts/      # AuthContext.ts: the context and its useAuth() hook
 ├── providers/     # AuthProvider.tsx: loads the session, provides it
-├── guards/        # GuestGuard, AuthGuard, AdminGuard
+├── guards/        # AuthGuard, AdminGuard
 ├── pages/         # one per route: LoginPage.tsx, TransactionsPage.tsx, ErrorPage.tsx
 ├── modals/        # one per modal, opened from a page: UpsertTransactionModal.tsx
 ├── components/    # pieces several screens reuse: Modal (the frame every modal uses), Navbar
@@ -202,7 +202,14 @@ stays in it. A function that fits nowhere is often the sign of a missing concept
 The pages' URLs, read from their params and built for links (`parseMonth`, `monthPath`), go in `routes.ts` rather than
 `App.tsx`: a `.tsx` file that exports anything but components loses fast refresh, and pages importing from `App.tsx`,
 which imports them, would form a cycle. A URL starts with a fixed segment (`/year/2026`, `/month/2026-12`), so that a
-dynamic one never competes with the other pages (`/profile`), and writes its values as the API does (`2026-12`).
+dynamic one never competes with the other pages (`/profile`), and writes its values as the API does (`2026-12`). A
+page is named after what the user comes to do (`/login`, `/forgot-password`, `/profile`), not after the API's
+resource (`/sessions`, `/password-resets`, `/users/me`).
+
+A message for the next page only (the login page saying the password was changed) goes in the navigation's state:
+`navigate('/login', { state: { passwordReset: true } })`, read with `useLocation().state`, typed `unknown`, so read
+with care. It stays attached to that history entry (a reload keeps it) and leaves the URL alone, so it can't be shared
+or bookmarked, unlike a query parameter.
 
 A token never goes in a page's path or query, which the server receives and logs, but in its fragment
 (`/register/complete#<token>`), which browsers never send. The page reads it from `location.hash` and sends it to the
