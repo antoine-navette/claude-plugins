@@ -69,4 +69,63 @@ the frontend owns the input experience:
   the right field. A `422` from the API then reveals a frontend bug, not a user mistake.
 - **It cleans the input as it is typed or before sending**: an email lowercased, the spaces around a name trimmed. The
   API refuses such values instead of fixing them silently.
-- A rule changed on the API must be changed here too, or users meet `422`s they can't understand.
+- A rule changed on the API must be changed here too, or users meet `422`s they can't understand. Writing it twice is
+  accepted: sharing it would take a package common to both apps, for a handful of rules.
+
+## Validating a form
+
+```tsx
+const [form, setForm] = useState({ name: '', amount: '' });
+// The errors are only shown once a submit was tried, then follow the typing
+const [isSubmitted, setIsSubmitted] = useState(false);
+
+// Derived on each render, on what would be sent, in the order of the fields: each key is its field's id
+const name = form.name.trim();
+const amount = form.amount === '' ? null : Math.round(Number(form.amount.replace(',', '.')) * 100);
+const errors = {
+    name: Transaction.validateName(name),
+    amount: Transaction.validateAmount(amount),
+};
+const shownErrors = isSubmitted ? errors : { name: null, amount: null };
+
+const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+
+    setIsSubmitted(true);
+    const invalidField = Object.entries(errors).find(([, code]) => code)?.[0];
+    if (invalidField) {
+        document.getElementById(invalidField)?.focus();
+        return;
+    }
+    // ...
+};
+
+// In the render
+<form onSubmit={handleSubmit} noValidate>
+    <input
+        id="name"
+        aria-invalid={shownErrors.name !== null}
+        aria-describedby={shownErrors.name ? 'name-error' : undefined}
+    />
+    <FieldError id="name-error" message={shownErrors.name && t.validation[shownErrors.name]} />
+```
+
+- **The browser doesn't validate** (`noValidate` on every form): its messages are generic, in the browser's language
+  rather than the app's, can't be styled, and its rules differ from the API's (`type="email"` takes `a@b`). The
+  attributes that only shape the typing stay: `type`, `inputMode`, `autoComplete`, and `maxLength` or an input filter
+  that ignores a keystroke beyond a limit, which then needs no message.
+- **A rule lives where the API keeps it**: under its entity (`Transaction.validateName`, `User.validatePassword`), in
+  a value object when several screens share the value (`Email.validate`, as the API's `Email`), in the form when it
+  only concerns it (a day picked from a list, required). It returns a code or `null`, like the API's, whose message is
+  in the translations' `validation` table.
+- **The errors are derived during render**, never stored: only whether a submit was tried is. Nothing is refused
+  before the user is done: the messages appear on the first submit, then follow the typing and disappear once the
+  field is fixed. A refused submit sends nothing and focuses the first invalid field.
+- **A refused field shows it**: a red border, `aria-invalid`, and its message under it (`FieldError`), linked by
+  `aria-describedby` so that screen readers read it with the field.
+- **A submit button is disabled only when there is nothing to send**: a request in progress, or an edit form without
+  change. Never because the form is invalid: a disabled button doesn't say what is missing, the submit does.
+- **A password being chosen lists its rules under the field** (`PasswordRules`), ticked off as it is typed: green once
+  met, gray before a submit, red after. Its validation returns a single code, the list saying which rules are missing.
+  An existing password (login, current password) is only required: its rules are never hinted at, an older one may
+  not follow them.

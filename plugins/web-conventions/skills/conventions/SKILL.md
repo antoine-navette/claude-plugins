@@ -44,7 +44,8 @@ which applies, point it out and ask before changing anything.
 - The session is loaded before anything renders, so `useAuth().user` is a user or `null`. Any `UNAUTHORIZED` response
   signs the user out, and is never returned to a page.
 - Errors are stored as codes and shown through one message table. The frontend validates and cleans the input before
-  sending, since the API refuses anything else.
+  sending, since the API refuses anything else: in JS rather than by the browser (`noValidate`), with the API's rules
+  under their entity or value object, and the messages shown once a submit was tried.
 - Texts live in one typed file per language, the reference one giving the type of the others. Data (amounts, dates) is
   formatted with `Intl` for the current locale, never written by hand. Both come from `useLocale()`. With a single
   language, texts are written in place and data formatted for a fixed locale.

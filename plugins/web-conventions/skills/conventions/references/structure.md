@@ -13,7 +13,7 @@ src/
 │   ├── helpers/   # what every service goes through: request.ts
 │   └── types/     # what they return besides entities: ErrorCode.ts
 ├── entities/      # the types pages work with: User.ts, Transaction.ts
-├── value-objects/ # values the frontend creates too, with their logic: CalendarDate.ts
+├── value-objects/ # values the frontend creates too, with their logic: CalendarDate.ts, Email.ts
 ├── mappers/       # API schema -> entity: UserMapper.ts
 ├── contexts/      # AuthContext.ts: the context and its useAuth() hook
 ├── providers/     # AuthProvider.tsx: loads the session, provides it
