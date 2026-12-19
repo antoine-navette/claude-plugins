@@ -114,6 +114,14 @@ const [modal, setModal] = useState<
   state to reset by hand, no values left over from the previous opening.
 - **Its frame is a component**: the backdrop, the box, the title and the close button are shared by every modal, in
   `components/Modal.tsx`.
+- **The frame is a native `<dialog>`, opened with `showModal()` once mounted**: the browser keeps the focus inside,
+  makes the page behind inert, announces a dialog to screen readers and styles the backdrop (`backdrop:`). Escape (its
+  `cancel` event, prevented) and a click on the backdrop (a click whose target is the dialog itself) call `onClose`, so
+  that the page's state alone decides when it closes. The page's scroll is still locked by hand. React's `autoFocus`
+  can't reach a field of a dialog not yet open: the field to start with is marked `data-autofocus`, and the frame
+  focuses it once open.
+- **A panel that doesn't block the page** (a menu, a picker) is a native `popover` instead: Escape and a click outside
+  close it by themselves, and CSS anchor positioning places it next to its button.
 
 ## Components and hooks
 
