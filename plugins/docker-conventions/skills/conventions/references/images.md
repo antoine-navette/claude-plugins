@@ -84,13 +84,15 @@ down gracefully (finish the requests, close the connections, flush the logs) if 
 ## `.dockerignore`
 
 ```
-node_modules/
-dist/
 coverage/
-.env
+dist/
+node_modules/
 # Only the development scripts read these files: in production, every value comes from the env_file of Docker Compose,
 # and a missing variable must stop the API instead of silently taking its example value
-.env.example
+.env*
 ```
 
-Nothing built on the host, and no environment file, reaches the image.
+Nothing built on the host, and no environment file, reaches the image. `.env*` rather than each file by name, so that
+one added later (`.env.local`, `.env.test`) is covered too. The frontend's file has the same lines, with its own reason
+in the comment: Vite reads the `.env` files on its own at build, and writes their `VITE_` variables into the bundle
+every browser downloads, so one left on a developer's machine would ship.
