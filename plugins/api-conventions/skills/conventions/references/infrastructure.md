@@ -56,7 +56,10 @@ export class MongoUserRepository implements UserRepository {
 
 - **A malformed id returns `null` (or `[]`)**, never a 500 (see `domain.md`). Check it before querying only when the
   store rejects it instead of finding nothing: building an `ObjectId` throws, and so does PostgreSQL comparing a `uuid`
-  column with a malformed string. Against a `text` column, the query simply finds nothing.
+  column with a malformed string. Against a `text` column, the query simply finds nothing. On every read taking an
+  id, a reference to another aggregate too (`findManyByUserId`), whoever calls it today: the repository doesn't know
+  where its arguments come from, and a branded type only says what an id is meant to be. A write receives an entity,
+  whose id was generated or read back, so it checks nothing: a malformed one there is a bug, and a 500.
 - **A library that can only signal an expected failure with an exception** (a duplicate key meaning "email already in
   use") is adapted here: catch that precise exception, return the code, rethrow everything else. The rest of the code
   never sees it. This is the only place a business code comes from an exception.

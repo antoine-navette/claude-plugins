@@ -15,6 +15,13 @@ Only then is the rest of the application rendered. No page ever deals with a use
 user or `null`, nothing else. The signed-in user is the only data shared between screens, and the context exposes it
 with `setUser()`, which login, registration and logout call.
 
+**When the API shows its sessions** (see the API conventions), the context holds the session instead, with its user:
+`useAuth().session` is `(Session & { readonly user: User }) | null`, loaded from `GET /sessions/current` and set with
+`setSession()`. Being signed in then means having a session, and the list of devices knows which one is this device
+by its id. There is no `user` shortcut beside it, which would be the same data twice: pages read
+`auth.session.user`. A route that only returns the user (`PUT /users/me/preferences`) replaces it in the session,
+`setSession({ ...auth.session, user })`, and the session's own dates, never refreshed, are only read from the list.
+
 ## Guards
 
 Routes are grouped under guards, which read `useAuth()`:

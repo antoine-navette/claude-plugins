@@ -41,8 +41,9 @@ which applies, point it out and ask before changing anything.
   name, unless a standard type already covers them: dates use `Temporal` directly.
 - A function goes next to what it handles (a value object, `useLocale()`, the services' helpers, its screen), never in
   a `utils/` drawer.
-- The session is loaded before anything renders, so `useAuth().user` is a user or `null`. Any `UNAUTHORIZED` response
-  signs the user out, and is never returned to a page.
+- The session is loaded before anything renders, so `useAuth().user` is a user or `null` (or `useAuth().session`, with
+  its user, when the API shows its sessions). Any `UNAUTHORIZED` response signs the user out, and is never returned to
+  a page.
 - Errors are stored as codes and shown through one message table. The frontend validates and cleans the input before
   sending, since the API refuses anything else: in JS rather than by the browser (`noValidate`), with the API's rules
   under their entity or value object, and the messages shown once a submit was tried.

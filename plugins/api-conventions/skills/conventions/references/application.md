@@ -78,6 +78,12 @@ export class CancelAlertCommand {
   it accepts to read may test the fields itself, even when a method tests something close (`ResumeAlertQuery` checks
   the status and expiry rather than calling `Alert.ensureActive()`): the likeness is accidental, and the two may
   diverge.
+- **A state the entity defines is read through a predicate**: `isExpired(now)` says whether a session, a registration
+  or a password reset expired, and nothing more. The entity's transitions call it to guard themselves
+  (`registration.complete()` refuses an expired one), and a query calls it to answer its own code
+  (`GetCurrentRegistrationQuery` returns `REGISTRATION_EXPIRED`) or filter (`GetUserSessionsQuery` leaves out the
+  expired sessions). A deletion reads, then writes without any method of the entity: refusing an expired one would be
+  the use case's check too. "Expired" is then defined once, without the predicate deciding anything for its callers.
 - **It takes the entity rather than its id when the caller already has it**: the presentation loads the authenticated
   session and user, so `LogoutCommand` takes the session and `RequestEmailVerificationCommand` takes the user, instead
   of loading them a second time.

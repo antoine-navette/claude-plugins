@@ -118,6 +118,8 @@ export const UserMapper = {
 - **Entities are `Readonly` types, not classes**: they hold no logic, and plain objects fit React, where state is
   replaced rather than mutated and spreading or copying a class instance would lose its methods.
 - **They differ from the API's schemas where the API's format isn't the one to work with**, dates first: the API sends
-  ISO strings, the entities hold `Date`s.
+  ISO strings, the entities hold `Date`s. A raw format the API keeps as received is read the same way: a session's
+  User-Agent becomes `browser`, `os` and `deviceType` in the mapper (with a library such as Bowser), so the page
+  shows "Firefox on Linux" without knowing a User-Agent exists, and the library stays in one file.
 - **A mapper converts a schema into an entity**, field by field, once, in the services. Sub-objects too, a variant
   through a condition on its `type`: never passed as is, so the entity holds nothing the mapper didn't write.

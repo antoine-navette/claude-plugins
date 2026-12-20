@@ -75,9 +75,21 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
 - **Something stored with a lifecycle is a resource, named by a noun**, even when it only leads to another one: a
   registration is requested with `POST /registrations`, read with `GET /registrations/current` and finished with
   `POST /registrations/current/complete`, a password reset likewise under `/password-resets`. `current` is the one the
-  request's token designates, as `/users/me` is the user the session cookie designates. Actions that only open or
-  close the connection, without anything of their own to store, are grouped under `/auth`: `POST /auth/login`,
-  `POST /auth/logout`.
+  request's token designates, as `/users/me` is the user the session cookie designates.
+- **An action answers with what it produced**, not necessarily the resource it acts on:
+  `POST /registrations/current/complete` returns the session it opens, `POST /password-resets/current/complete` a
+  `204`, as the request is gone.
+- **By default, the session stays the server's business**, never shown to the client: opening and closing it are
+  grouped under `/auth` (`POST /auth/login`, `POST /auth/logout`), and the client asks for the user with
+  `GET /users/me`.
+- **When the application shows its sessions** (the signed-in devices, signing one out from another), the session
+  becomes a resource like any other: `POST /sessions` logs in, `GET` and `DELETE /sessions/current` replace
+  `/users/me` and the logout, beside `GET /sessions`, `DELETE /sessions/:id` and `DELETE /sessions/others`. The routes
+  under `/users/me` (`/users/me/password`) stay, `me` still being the session's user. The use cases keep their names
+  (`LoginCommand`, `LogoutCommand`): logging in does more than create a session (it checks the password, later a
+  second factor), and `DeleteSessionCommand` is another use case, signing out another device once it is known to be
+  the user's. A static segment (`/sessions/current`, `/sessions/others`) is matched before `/sessions/:id`. Not a
+  model to take for REST's sake alone: sessions the client never uses are only a resource more to maintain.
 - **Every status the route can return is declared**, `400`, `429` and `500` included, so the OpenAPI spec generated
   from the schemas is complete. A response without a body is declared `204: {}`. The generated spec is committed, and
   the frontend generates its types from it.
@@ -159,7 +171,9 @@ export const cancelAlertRoute: FastifyPluginAsyncZodOpenApi<Options> = async (fa
 
 - **The response code is chosen by the route, not copied from the use case.** A 422 is always generic: the client
   validates the same rules before sending, so a 422 reveals a client bug, not a user mistake. Codes that would reveal
-  too much are merged: an unknown email and a wrong password both answer `CREDENTIALS_INVALID`.
+  too much are merged: an unknown email and a wrong password both answer `CREDENTIALS_INVALID`. That is the only
+  reason to merge them, never sparing the client a rare case: a password reset whose email no longer has an account
+  answers `USER_NOT_FOUND` rather than passing for an unknown link, and the client decides what to show.
 - **Every error body is `{ code }`**, with one Zod schema per code in `schemas/errors/`, holding a literal and
   registered for the spec (`.meta({ id })`).
 - **The global error handler only maps framework errors** by their `statusCode` (400 for a malformed body or a failed
@@ -199,6 +213,20 @@ TypeScript only flags extra keys on an object written literally: a sub-object pa
 at runtime, and the response would rely on its schema to catch it. Nothing sensitive can go out unless a presenter
 writes it.
 
+A response adding a related resource extends the resource's schema in the route, and builds the body from both
+presenters:
+
+```ts
+response: {
+    200: sessionSchema.extend({ user: userSchema }),
+},
+// ...
+return reply.status(200).send({ ...SessionPresenter.toSchema(session), user: UserPresenter.toSchema(session.user) });
+```
+
+The resource's own schema stays without it, so a list (`GET /sessions`) doesn't repeat the same user in every item, and
+the extended shape is the answer of those routes, not a resource with a file of its own.
+
 ## Authentication
 
 - **An opaque random token in a cookie**, not a JWT: a session can then be revoked at once (logout, ban), which a
@@ -226,7 +254,8 @@ writes it.
   (`EmailSender.sendRegistration(registration)`), rather than a token passed beside the entity.
 - **The `isAuthenticated` preHandler** reads the cookie and calls `AuthenticateCommand`. It answers `401 UNAUTHORIZED`
   itself for any failure (no cookie, unknown or expired session, deleted user), sets `request.session`, replaces
-  `request.log` with a child logger carrying `sessionId` and `userId`, and renews the cookie, since sessions slide.
+  `request.log` with a child logger carrying `{ session: { id, userId } }`, and renews the cookie, since sessions
+  slide.
   `request.session` is declared on every request (a Fastify limitation): reading it in a route without the preHandler
   fails at runtime.
 - **A global role** (admin) is checked by another preHandler placed after it. Access to one resource is checked by the
@@ -272,7 +301,11 @@ config: { rateLimit: PASSWORD_CHECK_RATE_LIMIT },
     involved. A successful read logs nothing more than the access log.
 - **Messages are fixed strings**, never interpolated: the varying parts go in fields, so logs can be searched and
   grouped.
-- **The resource the log is about comes first** among the fields (`{ sessionId, userId }`, `{ alertId }`).
+- **The resource the log is about comes first** among the fields (`{ alertId, shopId }`, `{ id, userId }`).
+- **Who makes the request is grouped under `session`**, written once by the child logger: the request's session and
+  its user belong together, and the fields of each log stay free for what it acts on. Signing out another device logs
+  `{ sessionId }` beside `session.id`, deleting a user would log `{ userId }` beside `session.userId`, with no prefix to
+  tell them apart.
 - **One access log per request**, in an `onResponse` hook: method, URL, route, status, duration, IP and user agent.
   Fastify's own request logs are disabled.
 - **Every request has an id**, a random UUID generated by the server, bound to every log of the request and echoed
