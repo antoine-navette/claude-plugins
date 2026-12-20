@@ -9,6 +9,7 @@ presentation/
 ├── server.ts        # startServer(app): listens on the internal port
 ├── routes/<resource>/<intent>.route.ts
 ├── middlewares/     # isAuthenticated, isAdmin...
+├── constants/       # rate-limits.ts, session-cookie.ts
 ├── schemas/
 │   ├── errors/      # one per error code: alert-not-found.schema.ts, bad-request.schema.ts
 │   ├── resources/   # what a presenter sends: alert.schema.ts, shop.schema.ts
@@ -230,6 +231,37 @@ writes it.
   fails at runtime.
 - **A global role** (admin) is checked by another preHandler placed after it. Access to one resource is checked by the
   use case (see `application.md`).
+
+## Rate limiting
+
+```ts
+// constants/rate-limits.ts
+export const GLOBAL_RATE_LIMIT = { max: 60, timeWindow: '1 minute' } satisfies RateLimitOptions;
+export const PASSWORD_CHECK_RATE_LIMIT = { max: 6, timeWindow: '1 minute' } satisfies RateLimitOptions;
+export const EMAIL_SENDING_RATE_LIMIT = { max: 6, timeWindow: '1 hour' } satisfies RateLimitOptions;
+
+// In the route
+url: '/auth/login',
+config: { rateLimit: PASSWORD_CHECK_RATE_LIMIT },
+```
+
+- **The client's IP is the first public address from the right of `X-Forwarded-For`**:
+  `trustProxy: 'loopback, linklocal, uniquelocal'`, never `true`. Every proxy appends the address that connected to
+  it, and anything further left was written by the client: with `true`, Fastify reads the leftmost one, and a client
+  escapes every limit by sending a new `X-Forwarded-For` with each request. The private addresses are the project's own
+  proxies (the frontend's nginx, a tunnel), so no hop count to keep in step with the chain, and no header of a given
+  provider (`CF-Connecting-IP`). The proxies append (`$proxy_add_x_forwarded_for`), never replace. A public proxy
+  reaching the server without a tunnel (a CDN in front of an exposed nginx) needs its ranges added to the list.
+- **A global limit per IP, and a tighter one on the routes that check a password or send an email**: the login and
+  the password change, where passwords get guessed, the requests of a registration or reset link, which write to any
+  address (a cooldown per email protects one mailbox, not a thousand from one IP). The routes behind a link's token
+  keep the global limit, as a random token can't be guessed, and so do the reads, so that a reload never blocks. A
+  route's limit replaces the global one and counts apart.
+- **The values depend on the project**, and sit together in `constants/rate-limits.ts`: a minute's window for a
+  password, where one mistypes a few times in a row, an hour's for emails, as nobody asks for many. A project used
+  behind shared IPs (an event's network, a company's) needs them higher.
+- **A per-email limit on the login** (against many IPs trying the same account) only counts the failures and stays
+  loose, or anyone could lock the real user out by typing their email in a loop.
 
 ## Logs
 

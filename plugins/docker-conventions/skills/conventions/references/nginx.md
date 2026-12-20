@@ -58,7 +58,7 @@ server {
     # proxy_pass doesn't strip the prefix itself when its address is a variable
     rewrite ^/api/(.*)$ /$1 break;
     proxy_pass $api;
-    # Appends the caller's IP, as every proxy should: the API reads the client's IP from this header (trustProxy)
+    # Appends the caller's IP, as every proxy should: the API reads the header from the right (trustProxy)
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   }
 }
@@ -75,6 +75,7 @@ server {
   the address in a variable, with a `resolver`, makes nginx look it up again as needed, at most every 10 seconds. The
   only cost: `proxy_pass` with a variable no longer strips the `/api` prefix by itself, hence the `rewrite`.
 - **`X-Forwarded-For` carries the client's IP to the API**, which only sees nginx otherwise: without it, every request
-  would come from the same address, and a rate limit would block everyone at once. The API trusts that header
-  (`trustProxy`), which is only safe because the API is reachable through nginx alone. A proxy in front of nginx (a
-  tunnel, a CDN) usually adds the client's IP first, and nginx appends its own caller after it.
+  would come from the same address, and a rate limit would block everyone at once. nginx appends its caller rather
+  than replacing the header, and the API reads it from the right, skipping the private addresses of its own proxies
+  (`trustProxy`, see the API conventions): the client may have written anything further left. A proxy in front of
+  nginx (a tunnel, a CDN) appends the client's real IP the same way.
